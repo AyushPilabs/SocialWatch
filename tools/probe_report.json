@@ -1,0 +1,222 @@
+[
+  {
+    "name": "youtube_search",
+    "url": "https://www.youtube.com/results?search_query=Indian%20Army&sp=CAI%253D",
+    "status": 200,
+    "final_url": "https://www.youtube.com/results?search_query=Indian+Army&sp=CAI%253D",
+    "title": "Indian Army - YouTube",
+    "redirected_to_login": false,
+    "login_wall_text": "Sign in to",
+    "captcha_or_block": false,
+    "post_elements": 5,
+    "embedded_json": {
+      "ytInitialData": true,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "IN Skip navigation Sign in Home Shorts Subscriptions You History Sign in to like videos, comment, and subscribe. Sign in Explore Music Movies & TV Live Show more More from YouTube Try Premium for $0 YouTube Music YouTube Kids YouTube Labs Report history AboutPressCopyrightContact usCreatorsAdvertise"
+  },
+  {
+    "name": "reddit_search_old",
+    "url": "https://old.reddit.com/search?q=Indian%20Army&sort=new",
+    "status": 403,
+    "final_url": "https://old.reddit.com/login/?reason=lor2&dest=https%3A%2F%2Fold.reddit.com%2Fsearch%3Fq%3DIndian%2520Army%26sort%3Dnew",
+    "title": "",
+    "redirected_to_login": true,
+    "login_wall_text": null,
+    "captcha_or_block": true,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "You've been blocked by network security. If you think you've been blocked by mistake, file a ticket below and we'll look into it. File a ticket"
+  },
+  {
+    "name": "reddit_search_new",
+    "url": "https://www.reddit.com/search/?q=Indian%20Army&sort=new",
+    "status": 200,
+    "final_url": "https://www.reddit.com/search/?solution=1b64f2a81a762fa41b64f2a81a762fa4&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331ba98d755a7e7a8b245a9e4c1fefe346b&jsc_orig_r=&q=Indian+Army&sort=new",
+    "title": "",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": true,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "You've been blocked by network security. If you think you've been blocked by mistake, file a ticket below and we'll look into it. File a ticket"
+  },
+  {
+    "name": "telegram_channel_search",
+    "url": "https://t.me/s/indianarmy_official?q=Indian%20Army",
+    "status": 200,
+    "final_url": "https://t.me/s/indianarmy_official?q=Indian%20Army",
+    "title": "Indianarmy_official – Telegram",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 1,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 4,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "Indianarmy_official @indianarmy_official 1 Subscriber 1 Photo 7 Videos DOWNLOAD TELEGRAM About Blog Apps Platform Indianarmy_official 1 subscriber Indianarmy_official Proud to Indian army👏 19 views 19:04 February 17, 2021"
+  },
+  {
+    "name": "x_search",
+    "url": "https://x.com/search?q=Indian%20Army&f=live",
+    "status": 403,
+    "final_url": "https://x.com/search?q=Indian%20Army&f=live",
+    "title": "",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": ""
+  },
+  {
+    "name": "x_profile",
+    "url": "https://x.com/adgpi",
+    "status": 403,
+    "final_url": "https://x.com/adgpi",
+    "title": "",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": ""
+  },
+  {
+    "name": "instagram_hashtag",
+    "url": "https://www.instagram.com/explore/tags/indianarmy/",
+    "status": 200,
+    "final_url": "https://www.instagram.com/accounts/login/",
+    "title": "Instagram",
+    "redirected_to_login": true,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 4,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "See everyday moments from your close friends. Log into Instagram Mobile number, username or email Password Log in Forgot password? Log in with Facebook Create new account Meta About Blog Jobs Help API Privacy Terms Locations Popular Instagram Lite Meta AI Muse Threads Contact Uploading & Non-Users M"
+  },
+  {
+    "name": "instagram_profile",
+    "url": "https://www.instagram.com/indianarmy.adgpi/",
+    "status": 200,
+    "final_url": "https://www.instagram.com/indianarmy.adgpi/",
+    "title": "Indian Army (@indianarmy.adgpi) • Instagram photos and videos",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 12,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 5,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "Log In Sign Up indianarmy.adgpi 12.1M followers 64 following Indian Army Official Instagram account of Indian Army indianarmy.nic.in #ShadowsAndSteel Sports&Adventure HADR Chief's Page #WeekendVibes Army Day 2025 Joint Exercises Tech Simplified Nation First Always Ready Show more posts from indianar"
+  },
+  {
+    "name": "facebook_search",
+    "url": "https://www.facebook.com/search/posts/?q=Indian%20Army",
+    "status": 404,
+    "final_url": "https://www.facebook.com/search/posts/?q=Indian%20Army",
+    "title": "",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 0,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 0,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "Not Found"
+  },
+  {
+    "name": "facebook_page",
+    "url": "https://www.facebook.com/IndianArmy/",
+    "status": 200,
+    "final_url": "https://www.facebook.com/indianarmy/",
+    "title": "Army of india | Facebook",
+    "redirected_to_login": false,
+    "login_wall_text": null,
+    "captcha_or_block": false,
+    "post_elements": 4,
+    "embedded_json": {
+      "ytInitialData": false,
+      "ld_json": 0,
+      "og_meta": 7,
+      "SIGI_STATE/UNIVERSAL_DATA": false,
+      "__NEXT_DATA__": false
+    },
+    "body_sample": "Log in Forgotten account? Army of india 2.8K followers • 37 following More Posts About Photos Intro indian army is a well planned organisation It is third strongest army in the world Page · Public figure Photos See All Photos Privacy · Terms · Advertising · Ad choices · Cookies · More Army of india "
+  },
+  {
+    "name": "tiktok_search",
+    "url": "https://www.tiktok.com/search?q=Indian%20Army",
+    "error": "Error: Page.goto: net::ERR_CONNECTION_TIMED_OUT at https://www.tiktok.com/search?q=Indian%20Army\nCall log:\n  - navigating to \"https://www.tiktok.com/search?q=Indian%20Army\", waiting until \"domcontentloaded\"\n"
+  },
+  {
+    "name": "tiktok_tag",
+    "url": "https://www.tiktok.com/tag/indianarmy",
+    "error": "Error: Page.goto: net::ERR_CONNECTION_TIMED_OUT at https://www.tiktok.com/tag/indianarmy\nCall log:\n  - navigating to \"https://www.tiktok.com/tag/indianarmy\", waiting until \"domcontentloaded\"\n"
+  },
+  {
+    "name": "snapchat_search",
+    "url": "https://www.snapchat.com/search?q=Indian%20Army",
+    "error": "Error: Page.goto: Navigation to \"https://www.snapchat.com/search?q=Indian%20Army\" is interrupted by another navigation to \"chrome-error://chromewebdata/\"\nCall log:\n  - navigating to \"https://www.snapchat.com/search?q=Indian%20Army\", waiting until \"domcontentloaded\"\n"
+  },
+  {
+    "name": "snapchat_tag",
+    "url": "https://www.snapchat.com/tag/indianarmy",
+    "error": "Error: Page.goto: Navigation to \"https://www.snapchat.com/tag/indianarmy\" is interrupted by another navigation to \"https://www.snapchat.com/search?q=Indian%20Army\"\nCall log:\n  - navigating to \"https://www.snapchat.com/tag/indianarmy\", waiting until \"domcontentloaded\"\n"
+  },
+  {
+    "name": "mastodon_tag",
+    "url": "https://mastodon.social/tags/indianarmy",
+    "error": "Error: Page.goto: Navigation to \"https://mastodon.social/tags/indianarmy\" is interrupted by another navigation to \"https://www.snapchat.com/tag/indianarmy\"\nCall log:\n  - navigating to \"https://mastodon.social/tags/indianarmy\", waiting until \"domcontentloaded\"\n"
+  },
+  {
+    "name": "bluesky_search",
+    "url": "https://bsky.app/search?q=Indian%20Army",
+    "error": "Error: Page.goto: Navigation to \"https://bsky.app/search?q=Indian%20Army\" is interrupted by another navigation to \"https://mastodon.social/tags/indianarmy\"\nCall log:\n  - navigating to \"https://bsky.app/search?q=Indian%20Army\", waiting until \"domcontentloaded\"\n"
+  }
+]

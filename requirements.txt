@@ -1,0 +1,7 @@
+# socialwatch runtime dependencies (Python 3.12+; tested on 3.14.6, Windows 11)
+-e ./snscrape            # existing repository (Telegram parser reused); includes requests, lxml, beautifulsoup4, filelock
+playwright>=1.55         # browser automation (Chromium)
+psycopg[binary]>=3.2     # PostgreSQL driver
+openpyxl>=3.1            # Excel exports
+langdetect>=1.0.9        # language detection (baseline analysis)
+pillow>=11               # image dimensions for downloaded media

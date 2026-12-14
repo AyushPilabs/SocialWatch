@@ -1,0 +1,645 @@
+# socialwatch configuration.
+# Topics listed here are seeded into the database on start (`socialwatch init`).
+# You can also add topics at any time with:  python -m socialwatch add-topic ...
+
+[database]
+# Portable PostgreSQL started by scripts\start_db.ps1 listens here.
+dsn = "postgresql://socialwatch@127.0.0.1:5433/socialwatch"
+
+[paths]
+data_dir = "data"          # YEAR/MONTH/PLATFORM/CATEGORY/{posts,media,metadata}
+exports_dir = "exports"
+logs_dir = "logs"
+state_dir = "state"        # persistent browser profiles, pid files
+
+[browser]
+headless = true
+nav_timeout_s = 45
+# Minimum pause between page loads on the same platform. Politeness, not evasion.
+min_delay_s = 6
+
+[collection]
+default_interval_s = 900          # how often each keyword is re-checked
+max_retries = 3                   # transient errors, per run (exponential backoff)
+backoff_base_s = 5
+blocked_recheck_s = 21600         # re-check a blocked platform every 6h; never hammer it
+layout_changed_recheck_s = 3600
+backfill_pages_per_run = 3        # historical pages fetched per run, where the site allows
+enrich_details = true             # open each new YouTube video page for exact date/likes
+max_detail_pages_per_run = 15     # cap per job run; remaining videos are enriched by later runs
+
+[media]
+download = true
+max_file_mb = 300
+max_attempts = 5
+# Platforms whose media is only recorded as a URL (never downloaded).
+# YouTube streams are signature-protected; downloading them would require
+# circumventing that protection, so only thumbnails are downloaded.
+url_only_kinds = { youtube = ["video"] }
+
+[platforms]
+# enabled = collect; the "monitor" platforms only check whether anonymous access works.
+# max_queries_per_topic: search jobs per topic (first N keywords/hashtags); with 86 topics this
+# keeps request volume polite. Jobs that already exist are kept.
+# 2026-12-11: disabled (enabled=false) at the user's request so only Instagram collects while
+# the CSV keyword import runs -- see docs/conclusion.md Section 5.3 for the oversubscription
+# finding that prompted this (these platforms also had thousands of jobs from the same
+# pre-existing bulk topics as Instagram's paused backlog). Re-enable here to resume them; their
+# job rows and checkpoints were kept (only jobs.enabled was set to false in Postgres, not deleted).
+youtube   = { enabled = false, interval_s = 3600, min_delay_s = 12, max_queries_per_topic = 1, max_detail_pages_per_hour = 60 }
+telegram  = { enabled = false, interval_s = 600 }
+snapchat  = { enabled = false, interval_s = 3600, max_queries_per_topic = 2 }
+mastodon  = { enabled = false, interval_s = 1800, instance = "mastodon.social", max_queries_per_topic = 2 }
+# Instagram/Facebook: browser profile in state/browser/<platform> (installed Chrome). Instagram search
+# needs the account owner's session (socialwatch import-cookies instagram <cookies.txt>); public
+# accounts/pages work logged out. min_delay_s is the pause between page loads (politeness).
+# discover_accounts: types each keyword into Instagram's own search box (on /explore/) and
+# queues every account its live autocomplete dropdown shows as a normal 'account' job -- see
+# socialwatch/adapters/instagram.py _discover_accounts. Live-tested 2026-12-11 (real session,
+# real keyword) before being turned on; max_accounts_per_keyword caps it per keyword job run.
+instagram = { enabled = true, channel = "chrome", interval_s = 21600, min_delay_s = 75, max_queries_per_topic = 1, max_new_posts_per_run = 6, max_refresh_per_run = 2, discover_accounts = true, max_accounts_per_keyword = 5 }
+facebook  = { enabled = false, channel = "chrome", interval_s = 7200, min_delay_s = 20, max_new_reels_per_run = 6 }
+access_monitor = { enabled = false, interval_s = 21600 }
+
+# Bulk CSV keyword import (see socialwatch/csv_topics.py): each row of these files becomes its
+# own queued topic, scoped to platforms_allowed=["instagram"] so it can never create jobs on any
+# other platform. Queued topics are classification-only until released; batch_per_day caps how
+# many move from "queued" to "active" (jobs created) per day, so a file with thousands of rows
+# can't flood the one Instagram session -- see docs/conclusion.md for the sustainable-job-count
+# math. The supervisor re-scans these files and releases the next batch automatically; no
+# separate process is needed. Set enabled=false to pause both scanning and releasing.
+[csv_import]
+enabled = true
+batch_per_day = 20   # new Instagram topics released into active collection per day
+# File order = release priority: words.csv keywords are released (and so scraped) before any
+# KEYWORD.csv keyword, in original row order within each file -- see csv_topics.py.
+[[csv_import.files]]
+path = "words.csv"
+category_column = "Original_Category"
+keyword_column = "AI_Before_Topic_Keyword"
+hashtag_columns = ["AI_Hashtag"]
+[[csv_import.files]]
+path = "KEYWORD.csv"
+category_column = "Original_Category"
+keyword_column = "Instagram_Search_Keyword"
+hashtag_columns = ["Reels_Hashtag_1", "Reels_Hashtag_2", "Reels_Hashtag_3"]
+
+# Topics: 20 categories, each with subcategories. The first keyword/hashtag of each topic
+# is used for searching (see max_queries_per_topic); ALL keywords and hashtags are used to
+# put posts into categories, and a post can belong to several categories.
+# Earlier categories "Politics" and "Army" were renamed to Government_and_Politics and
+# Defence_and_National_Security (their topics, posts and job history are kept).
+
+# ---------------- Government and Politics
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "BJP"
+keywords = ["BJP", "Bharatiya Janata Party", "भाजपा"]
+hashtags = ["BJP"]
+instagram_accounts = ["bjp4india"]
+facebook_pages = ["BJP4India"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Congress"
+keywords = ["Indian National Congress", "Congress party", "कांग्रेस"]
+hashtags = ["INC", "Congress"]
+instagram_accounts = ["incindia"]
+facebook_pages = ["INCIndia"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Aam_Aadmi_Party"
+keywords = ["Aam Aadmi Party", "AAP party", "आम आदमी पार्टी"]
+hashtags = ["AAP", "AamAadmiParty"]
+instagram_accounts = ["aamaadmiparty"]
+facebook_pages = ["AamAadmiParty"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Narendra_Modi"
+keywords = ["Narendra Modi", "PM Modi", "नरेंद्र मोदी"]
+hashtags = ["NarendraModi", "Modi"]
+instagram_accounts = ["narendramodi"]
+facebook_pages = ["narendramodi"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Rahul_Gandhi"
+keywords = ["Rahul Gandhi", "राहुल गांधी"]
+hashtags = ["RahulGandhi"]
+instagram_accounts = ["rahulgandhi"]
+facebook_pages = ["rahulgandhi"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Arvind_Kejriwal"
+keywords = ["Arvind Kejriwal", "अरविंद केजरीवाल"]
+hashtags = ["ArvindKejriwal", "Kejriwal"]
+instagram_accounts = ["arvindkejriwal"]
+facebook_pages = ["AKPage"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Parliament"
+keywords = ["Parliament session", "Lok Sabha", "Rajya Sabha", "संसद"]
+hashtags = ["Parliament", "LokSabha"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Elections"
+keywords = ["Election Commission of India", "assembly election", "चुनाव"]
+hashtags = ["Elections", "ECI"]
+
+[[topics]]
+category = "Government_and_Politics"
+subcategory = "Government_Policy"
+keywords = ["government scheme", "cabinet decision", "सरकारी योजना"]
+hashtags = ["GovernmentScheme"]
+
+# ---------------- Defence and National Security
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "Indian_Army"
+keywords = ["Indian Army", "भारतीय सेना"]
+hashtags = ["IndianArmy"]
+telegram_channels = ["indianarmy_official"]
+instagram_accounts = ["indianarmy.adgpi"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "Indian_Navy"
+keywords = ["Indian Navy", "भारतीय नौसेना"]
+hashtags = ["IndianNavy"]
+instagram_accounts = ["indiannavy"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "Indian_Air_Force"
+keywords = ["Indian Air Force", "भारतीय वायुसेना"]
+hashtags = ["IndianAirForce", "IAF"]
+instagram_accounts = ["indianairforce"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "US_Army"
+keywords = ["US Army", "U.S. Army"]
+hashtags = ["USArmy"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "Border_Security"
+keywords = ["LoC ceasefire", "border infiltration", "Border Security Force", "सीमा सुरक्षा"]
+hashtags = ["BSF", "LoC"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "Defence_Procurement"
+keywords = ["defence deal", "DRDO", "missile test", "रक्षा सौदा"]
+hashtags = ["DRDO", "DefenceDeal"]
+
+[[topics]]
+category = "Defence_and_National_Security"
+subcategory = "National_Security"
+keywords = ["national security", "intelligence agency", "राष्ट्रीय सुरक्षा"]
+hashtags = ["NationalSecurity"]
+
+# ---------------- Cybersecurity and Digital Threats
+[[topics]]
+category = "Cybersecurity_and_Digital_Threats"
+subcategory = "Cyber_Attacks"
+keywords = ["cyber attack", "ransomware", "data breach", "साइबर हमला"]
+hashtags = ["CyberAttack", "Ransomware"]
+
+[[topics]]
+category = "Cybersecurity_and_Digital_Threats"
+subcategory = "Online_Fraud"
+keywords = ["cyber fraud", "online scam", "digital arrest", "साइबर ठगी"]
+hashtags = ["CyberFraud", "OnlineScam"]
+
+[[topics]]
+category = "Cybersecurity_and_Digital_Threats"
+subcategory = "Hacking"
+keywords = ["hacker group", "website hacked", "DDoS attack"]
+hashtags = ["Hacking", "Hackers"]
+
+[[topics]]
+category = "Cybersecurity_and_Digital_Threats"
+subcategory = "Cyber_Policy"
+keywords = ["cyber security policy", "CERT-In", "data protection law"]
+hashtags = ["CyberSecurity", "CERTIn"]
+
+# ---------------- Economy and Finance
+[[topics]]
+category = "Economy_and_Finance"
+subcategory = "Markets"
+keywords = ["stock market", "Sensex", "Nifty", "शेयर बाजार"]
+hashtags = ["Sensex", "StockMarket"]
+
+[[topics]]
+category = "Economy_and_Finance"
+subcategory = "Inflation_and_Prices"
+keywords = ["inflation", "petrol price", "महंगाई"]
+hashtags = ["Inflation"]
+
+[[topics]]
+category = "Economy_and_Finance"
+subcategory = "Banking_and_RBI"
+keywords = ["RBI", "repo rate", "Reserve Bank of India"]
+hashtags = ["RBI"]
+
+[[topics]]
+category = "Economy_and_Finance"
+subcategory = "Budget_and_Tax"
+keywords = ["Union Budget", "GST", "income tax"]
+hashtags = ["Budget", "GST"]
+
+[[topics]]
+category = "Economy_and_Finance"
+subcategory = "Jobs_and_Employment"
+keywords = ["unemployment", "job cuts", "बेरोजगारी"]
+hashtags = ["Unemployment", "Jobs"]
+
+# ---------------- Technology and AI
+[[topics]]
+category = "Technology_and_AI"
+subcategory = "Artificial_Intelligence"
+keywords = ["artificial intelligence", "AI model", "generative AI", "आर्टिफिशियल इंटेलिजेंस"]
+hashtags = ["AI", "ArtificialIntelligence"]
+
+[[topics]]
+category = "Technology_and_AI"
+subcategory = "Semiconductors"
+keywords = ["semiconductor", "chip manufacturing"]
+hashtags = ["Semiconductor"]
+
+[[topics]]
+category = "Technology_and_AI"
+subcategory = "Space"
+keywords = ["ISRO", "satellite launch", "Gaganyaan", "इसरो"]
+hashtags = ["ISRO"]
+instagram_accounts = ["isro.in"]
+facebook_pages = ["ISRO"]
+
+[[topics]]
+category = "Technology_and_AI"
+subcategory = "Digital_India"
+keywords = ["Digital India", "UPI payments", "5G"]
+hashtags = ["DigitalIndia", "UPI"]
+
+# ---------------- Misinformation and Information Integrity
+[[topics]]
+category = "Misinformation_and_Information_Integrity"
+subcategory = "Fake_News"
+keywords = ["fake news", "fact check", "फर्जी खबर"]
+hashtags = ["FakeNews", "FactCheck"]
+
+[[topics]]
+category = "Misinformation_and_Information_Integrity"
+subcategory = "Deepfakes"
+keywords = ["deepfake", "AI generated video"]
+hashtags = ["Deepfake"]
+
+[[topics]]
+category = "Misinformation_and_Information_Integrity"
+subcategory = "Propaganda_and_Disinformation"
+keywords = ["disinformation", "propaganda", "misinformation"]
+hashtags = ["Disinformation", "Misinformation"]
+
+# ---------------- Terrorism and Extremism
+[[topics]]
+category = "Terrorism_and_Extremism"
+subcategory = "Terror_Attacks"
+keywords = ["terror attack", "terrorist attack", "आतंकी हमला"]
+hashtags = ["TerrorAttack", "Terrorism"]
+
+[[topics]]
+category = "Terrorism_and_Extremism"
+subcategory = "Jammu_Kashmir_Militancy"
+keywords = ["Kashmir encounter", "militants killed", "आतंकी मुठभेड़"]
+hashtags = ["KashmirEncounter"]
+
+[[topics]]
+category = "Terrorism_and_Extremism"
+subcategory = "Extremist_Groups"
+keywords = ["ISIS", "Lashkar-e-Taiba", "Jaish-e-Mohammed"]
+hashtags = ["ISIS"]
+
+[[topics]]
+category = "Terrorism_and_Extremism"
+subcategory = "Naxalism"
+keywords = ["Naxal", "Maoist attack", "नक्सली"]
+hashtags = ["Naxal", "Maoist"]
+
+# ---------------- Public Safety and Emergency
+[[topics]]
+category = "Public_Safety_and_Emergency"
+subcategory = "Natural_Disasters"
+keywords = ["earthquake", "flood", "cyclone", "भूकंप", "बाढ़"]
+hashtags = ["Earthquake", "Flood", "Cyclone"]
+
+[[topics]]
+category = "Public_Safety_and_Emergency"
+subcategory = "Accidents"
+keywords = ["train accident", "road accident", "fire accident", "हादसा"]
+hashtags = ["Accident"]
+
+[[topics]]
+category = "Public_Safety_and_Emergency"
+subcategory = "Disaster_Response"
+keywords = ["NDRF", "rescue operation", "disaster management"]
+hashtags = ["NDRF", "Rescue"]
+
+# ---------------- Protest and Civil Unrest
+[[topics]]
+category = "Protest_and_Civil_Unrest"
+subcategory = "Protests"
+keywords = ["protest", "dharna", "विरोध प्रदर्शन"]
+hashtags = ["Protest"]
+
+[[topics]]
+category = "Protest_and_Civil_Unrest"
+subcategory = "Farmers_Protest"
+keywords = ["farmers protest", "किसान आंदोलन"]
+hashtags = ["FarmersProtest"]
+
+[[topics]]
+category = "Protest_and_Civil_Unrest"
+subcategory = "Strikes_and_Bandh"
+keywords = ["bandh", "nationwide strike", "hartal"]
+hashtags = ["BharatBandh", "Strike"]
+
+[[topics]]
+category = "Protest_and_Civil_Unrest"
+subcategory = "Riots_and_Communal_Violence"
+keywords = ["communal clash", "riots", "curfew imposed", "दंगा"]
+hashtags = ["Riots"]
+
+# ---------------- Environment and Climate
+[[topics]]
+category = "Environment_and_Climate"
+subcategory = "Climate_Change"
+keywords = ["climate change", "global warming", "जलवायु परिवर्तन"]
+hashtags = ["ClimateChange"]
+
+[[topics]]
+category = "Environment_and_Climate"
+subcategory = "Air_Pollution"
+keywords = ["air pollution", "AQI", "smog", "वायु प्रदूषण"]
+hashtags = ["AirPollution", "AQI"]
+
+[[topics]]
+category = "Environment_and_Climate"
+subcategory = "Heatwave"
+keywords = ["heatwave", "heat wave", "लू"]
+hashtags = ["Heatwave"]
+
+[[topics]]
+category = "Environment_and_Climate"
+subcategory = "Wildlife_and_Forests"
+keywords = ["deforestation", "wildlife", "tiger reserve"]
+hashtags = ["Wildlife"]
+
+# ---------------- Public Health
+[[topics]]
+category = "Public_Health"
+subcategory = "Disease_Outbreaks"
+keywords = ["outbreak", "dengue", "COVID", "डेंगू"]
+hashtags = ["Dengue", "COVID19"]
+
+[[topics]]
+category = "Public_Health"
+subcategory = "Healthcare_System"
+keywords = ["AIIMS", "Ayushman Bharat", "government hospital"]
+hashtags = ["AyushmanBharat", "Healthcare"]
+
+[[topics]]
+category = "Public_Health"
+subcategory = "Vaccination"
+keywords = ["vaccination drive", "vaccine", "टीकाकरण"]
+hashtags = ["Vaccination"]
+
+[[topics]]
+category = "Public_Health"
+subcategory = "Mental_Health"
+keywords = ["mental health", "suicide prevention"]
+hashtags = ["MentalHealth"]
+
+# ---------------- Human Rights and Humanitarian
+[[topics]]
+category = "Human_Rights_and_Humanitarian"
+subcategory = "Human_Rights"
+keywords = ["human rights", "NHRC", "custodial death", "मानवाधिकार"]
+hashtags = ["HumanRights"]
+
+[[topics]]
+category = "Human_Rights_and_Humanitarian"
+subcategory = "Refugees"
+keywords = ["refugees", "Rohingya", "displaced people"]
+hashtags = ["Refugees"]
+
+[[topics]]
+category = "Human_Rights_and_Humanitarian"
+subcategory = "Humanitarian_Aid"
+keywords = ["humanitarian aid", "relief camp", "humanitarian crisis"]
+hashtags = ["HumanitarianAid"]
+
+[[topics]]
+category = "Human_Rights_and_Humanitarian"
+subcategory = "Women_and_Child_Rights"
+keywords = ["women safety", "child labour", "domestic violence", "महिला सुरक्षा"]
+hashtags = ["WomenSafety"]
+
+# ---------------- Religion and Culture
+[[topics]]
+category = "Religion_and_Culture"
+subcategory = "Festivals"
+keywords = ["Diwali", "Eid", "Holi", "festival celebration"]
+hashtags = ["Diwali", "Eid", "Holi"]
+
+[[topics]]
+category = "Religion_and_Culture"
+subcategory = "Religious_Places"
+keywords = ["Ram Mandir", "temple", "mosque", "राम मंदिर"]
+hashtags = ["RamMandir"]
+
+[[topics]]
+category = "Religion_and_Culture"
+subcategory = "Religious_Freedom_and_Communal_Harmony"
+keywords = ["religious freedom", "anti-conversion law", "communal harmony"]
+hashtags = ["CommunalHarmony"]
+
+[[topics]]
+category = "Religion_and_Culture"
+subcategory = "Arts_and_Heritage"
+keywords = ["cultural heritage", "UNESCO heritage", "Indian culture"]
+hashtags = ["IncredibleIndia", "Heritage"]
+
+# ---------------- Education and Youth
+[[topics]]
+category = "Education_and_Youth"
+subcategory = "Exams"
+keywords = ["NEET", "JEE", "board exam", "paper leak", "पेपर लीक"]
+hashtags = ["NEET", "PaperLeak"]
+
+[[topics]]
+category = "Education_and_Youth"
+subcategory = "Universities"
+keywords = ["UGC", "university", "JNU"]
+hashtags = ["UGC"]
+
+[[topics]]
+category = "Education_and_Youth"
+subcategory = "Student_Protests"
+keywords = ["student protest", "students union"]
+hashtags = ["StudentProtest"]
+
+[[topics]]
+category = "Education_and_Youth"
+subcategory = "Youth_and_Skills"
+keywords = ["youth employment", "Skill India"]
+hashtags = ["SkillIndia", "Youth"]
+
+# ---------------- Drugs and Narcotics
+[[topics]]
+category = "Drugs_and_Narcotics"
+subcategory = "Drug_Seizures"
+keywords = ["drugs seized", "drug seizure", "Narcotics Control Bureau", "ड्रग्स बरामद"]
+hashtags = ["NCB", "DrugBust"]
+
+[[topics]]
+category = "Drugs_and_Narcotics"
+subcategory = "Drug_Abuse"
+keywords = ["drug addiction", "Nasha Mukt Bharat", "नशा"]
+hashtags = ["NashaMuktBharat"]
+
+[[topics]]
+category = "Drugs_and_Narcotics"
+subcategory = "Drug_Trafficking"
+keywords = ["drug trafficking", "narco terror", "heroin smuggling"]
+hashtags = ["DrugTrafficking"]
+
+# ---------------- Organised Crime and Law Enforcement
+[[topics]]
+category = "Organised_Crime_and_Law_Enforcement"
+subcategory = "Gangs"
+keywords = ["gangster", "gang war", "Lawrence Bishnoi", "गैंगस्टर"]
+hashtags = ["Gangster"]
+
+[[topics]]
+category = "Organised_Crime_and_Law_Enforcement"
+subcategory = "Police"
+keywords = ["police encounter", "police arrest", "पुलिस मुठभेड़"]
+hashtags = ["Police"]
+
+[[topics]]
+category = "Organised_Crime_and_Law_Enforcement"
+subcategory = "Investigations"
+keywords = ["CBI", "ED raid", "NIA raid"]
+hashtags = ["CBI", "EDRaid", "NIA"]
+
+[[topics]]
+category = "Organised_Crime_and_Law_Enforcement"
+subcategory = "Smuggling_and_Trafficking"
+keywords = ["gold smuggling", "human trafficking", "smuggling racket", "तस्करी"]
+hashtags = ["Smuggling", "HumanTrafficking"]
+
+# ---------------- Weapons and Hazardous Materials
+[[topics]]
+category = "Weapons_and_Hazardous_Materials"
+subcategory = "Illegal_Firearms"
+keywords = ["illegal weapons", "firearms seized", "arms haul", "अवैध हथियार"]
+hashtags = ["IllegalArms"]
+
+[[topics]]
+category = "Weapons_and_Hazardous_Materials"
+subcategory = "Explosives"
+keywords = ["IED", "explosives recovered", "bomb blast", "विस्फोट"]
+hashtags = ["IED", "BombBlast"]
+
+[[topics]]
+category = "Weapons_and_Hazardous_Materials"
+subcategory = "Chemical_and_Nuclear"
+keywords = ["gas leak", "chemical leak", "nuclear", "radiation"]
+hashtags = ["GasLeak", "Nuclear"]
+
+[[topics]]
+category = "Weapons_and_Hazardous_Materials"
+subcategory = "Arms_Trade"
+keywords = ["arms deal", "weapons export", "defence exports"]
+hashtags = ["ArmsDeal"]
+
+# ---------------- Trade and Infrastructure
+[[topics]]
+category = "Trade_and_Infrastructure"
+subcategory = "International_Trade"
+keywords = ["trade deal", "tariff", "exports", "imports"]
+hashtags = ["TradeDeal", "Tariff"]
+
+[[topics]]
+category = "Trade_and_Infrastructure"
+subcategory = "Infrastructure"
+keywords = ["infrastructure project", "expressway", "highway project"]
+hashtags = ["Infrastructure"]
+
+[[topics]]
+category = "Trade_and_Infrastructure"
+subcategory = "Railways"
+keywords = ["Indian Railways", "Vande Bharat", "भारतीय रेल"]
+hashtags = ["IndianRailways", "VandeBharat"]
+
+[[topics]]
+category = "Trade_and_Infrastructure"
+subcategory = "Ports_and_Logistics"
+keywords = ["seaport", "shipping route", "Sagarmala", "logistics"]
+hashtags = ["Logistics", "Shipping"]
+
+# ---------------- Energy and Natural Resources
+[[topics]]
+category = "Energy_and_Natural_Resources"
+subcategory = "Oil_and_Gas"
+keywords = ["crude oil", "oil prices", "natural gas"]
+hashtags = ["CrudeOil", "OilPrice"]
+
+[[topics]]
+category = "Energy_and_Natural_Resources"
+subcategory = "Renewable_Energy"
+keywords = ["renewable energy", "solar energy", "wind power"]
+hashtags = ["RenewableEnergy", "Solar"]
+
+[[topics]]
+category = "Energy_and_Natural_Resources"
+subcategory = "Power_and_Electricity"
+keywords = ["power cut", "electricity supply", "बिजली"]
+hashtags = ["PowerCut", "Electricity"]
+
+[[topics]]
+category = "Energy_and_Natural_Resources"
+subcategory = "Mining_and_Minerals"
+keywords = ["coal mining", "rare earth", "mining"]
+hashtags = ["Mining", "Coal"]
+
+# ---------------- Food and Agriculture
+[[topics]]
+category = "Food_and_Agriculture"
+subcategory = "Agriculture"
+keywords = ["agriculture", "farmers", "crop", "खेती"]
+hashtags = ["Agriculture", "Farmers"]
+
+[[topics]]
+category = "Food_and_Agriculture"
+subcategory = "Food_Prices"
+keywords = ["food prices", "onion price", "tomato price"]
+hashtags = ["FoodPrices"]
+
+[[topics]]
+category = "Food_and_Agriculture"
+subcategory = "Food_Security"
+keywords = ["food security", "ration", "public distribution system"]
+hashtags = ["FoodSecurity"]
+
+[[topics]]
+category = "Food_and_Agriculture"
+subcategory = "Monsoon_and_Drought"
+keywords = ["monsoon", "rainfall", "drought", "मानसून"]
+hashtags = ["Monsoon", "Drought"]

@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>socialwatch — Instagram collection dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0a0c10;
+    --surface-1: #12151b;
+    --surface-2: #1a1e26;
+    --text-primary: #edf0f5;
+    --text-secondary: #868f9e;
+    --text-tertiary: #5b6372;
+    --series-1: #4098ff;
+    --series-1-dim: rgba(64,152,255,0.12);
+    --gridline: #232832;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.16);
+    --good: #2ecb6c;
+    --warning: #f0b43a;
+    --critical: #f0575c;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --radius: 10px;
+    /* categorical (validated order, see dataviz skill palette.md): blue, orange, aqua, yellow */
+    --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-other: #4b5563;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--series-1-dim); }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    font-size: 13.5px;
+  }
+
+  /* ---- app shell / sidebar ---- */
+  .app-shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    flex: 0 0 216px; width: 216px; background: var(--surface-1); border-right: 1px solid var(--border);
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column;
+    padding: 16px 10px;
+  }
+  .sidebar .brand { display: flex; align-items: center; gap: 9px; padding: 6px 10px 18px; }
+  .sidebar .brand .dot { width: 9px; height: 9px; border-radius: 3px; background: var(--series-1); flex: none; }
+  .sidebar .brand b { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+  .nav-sec { color: var(--text-tertiary); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; padding: 14px 12px 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 7px; cursor: pointer;
+    color: var(--text-secondary); font-size: 12.8px; font-weight: 500; margin-bottom: 1px; user-select: none;
+  }
+  .nav-item svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .nav-item:hover { background: var(--surface-2); color: var(--text-primary); }
+  .nav-item.active { background: var(--series-1-dim); color: var(--series-1); font-weight: 600; }
+  .nav-item .plat-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--text-tertiary); }
+  .nav-item .plat-dot.live { background: var(--good); box-shadow: 0 0 0 2px rgba(46,203,108,0.18); }
+  .nav-item .n { margin-left: auto; color: var(--text-tertiary); font-size: 10.5px; font-family: var(--mono); }
+  .sidebar-foot { margin-top: auto; padding: 14px 12px 6px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-tertiary); }
+  .sidebar-foot .status-line { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: var(--text-secondary); font-weight: 600; }
+  .sidebar-foot .status-line .d { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+
+  .main-col { flex: 1; min-width: 0; }
+  header {
+    padding: 15px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    position: sticky; top: 0; background: rgba(10,12,16,0.82); backdrop-filter: blur(10px); z-index: 20;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .01em; }
+  header .sub { color: var(--text-secondary); font-size: 12.5px; font-family: var(--mono); }
+  #status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; box-shadow: 0 0 0 3px transparent; }
+  main { padding: 22px 28px 60px; max-width: 1360px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .view-head { margin-bottom: 20px; }
+  .view-head h1 { font-size: 19px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.01em; }
+  .view-head p { margin: 0; color: var(--text-secondary); font-size: 12.8px; max-width: 640px; }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 1px;
+    margin-bottom: 26px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .kpis.kpis-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 760px) { .kpis.kpis-3 { grid-template-columns: 1fr; } }
+  .tile {
+    background: var(--surface-1);
+    padding: 14px 16px;
+    position: relative;
+  }
+  .tile .label { color: var(--text-secondary); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+  .tile .value { font-size: 24px; font-weight: 600; margin-top: 6px; font-family: var(--mono); letter-spacing: -0.01em; }
+  .tile .sub { color: var(--text-tertiary); font-size: 11.5px; margin-top: 3px; font-family: var(--mono); }
+  .tile .spark { position: absolute; right: 14px; bottom: 12px; opacity: .9; }
+
+  /* ---- dashboard KPI cards (icon + headline figure + plain caption) ---- */
+  .kpis-3 .tile { padding: 22px 24px 20px; }
+  .tile .tico {
+    width: 34px; height: 34px; border-radius: 9px; background: var(--series-1-dim);
+    display: flex; align-items: center; justify-content: center; margin-bottom: 16px;
+  }
+  .tile .tico svg { width: 18px; height: 18px; stroke: var(--series-1); fill: none; stroke-width: 1.8; }
+  .kpis-3 .tile .value { font-size: 30px; margin-top: 0; }
+  .kpis-3 .tile .label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-top: 5px; }
+  .kpis-3 .tile .sub { margin-top: 6px; font-family: -apple-system, "Segoe UI", sans-serif; line-height: 1.4; max-width: 86%; }
+  .kpis-3 .tile .spark { right: 18px; bottom: 20px; }
+
+  .csv-bar { height: 4px; background: var(--gridline); border-radius: 2px; overflow: hidden; margin-top: 9px; }
+  .csv-bar > div { height: 100%; background: var(--series-1); }
+
+  section { margin-bottom: 30px; }
+  h2 { font-size: 11.5px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  h2 svg { width: 13px; height: 13px; stroke: var(--text-secondary); fill: none; stroke-width: 2; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  @media (max-width: 980px) { .panels { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--surface-1);
+    padding: 14px 16px;
+  }
+  .panel h3 { font-size: 11px; margin: 0 0 10px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .panel input {
+    width: 100%;
+    padding: 7px 9px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--page);
+    color: var(--text-primary);
+    font-size: 12.5px;
+  }
+  .panel input:focus, .field input:focus, .field select:focus { outline: none; border-color: var(--series-1); box-shadow: 0 0 0 3px var(--series-1-dim); }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer; }
+  .bar-row .name { flex: 0 0 38%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-row .bar-track { flex: 1; height: 6px; background: var(--gridline); border-radius: 3px; overflow: hidden; }
+  .bar-row .bar-fill { height: 100%; background: var(--series-1); border-radius: 3px; }
+  .bar-row .count { flex: 0 0 38px; text-align: right; font-size: 11.5px; color: var(--text-secondary); font-family: var(--mono); }
+  .bar-row:hover .name { color: var(--series-1); }
+
+  /* ---- by-platform grid ---- */
+  .platform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .platform-card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px 0; position: relative; overflow: hidden;
+  }
+  .platform-card .phead { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .platform-card .pavatar {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--series-1-dim); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; color: var(--series-1);
+    flex: none;
+  }
+  .platform-card .pavatar svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .platform-card .pname { font-weight: 600; font-size: 13px; text-transform: capitalize; }
+  .platform-card .plive { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .platform-card .plive .d { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); }
+  .platform-card .plive.live { color: var(--good); }
+  .platform-card .plive.live .d { background: var(--good); box-shadow: 0 0 0 2px rgba(46,203,108,0.18); }
+  .platform-card .prows { display: flex; gap: 22px; padding-bottom: 20px; flex-wrap: wrap; }
+  .platform-card .prows > div .l { font-size: 9.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .platform-card .prows > div .v { font-size: 16px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+  .platform-card .prows .v.good { color: var(--good); }
+  .platform-card .prows .v.crit { color: var(--critical); }
+  .platform-card .pbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gridline); }
+  .platform-card .pbar > div { height: 100%; background: var(--series-1); }
+
+  /* ---- findings ---- */
+  .findings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .findings-grid { grid-template-columns: 1fr; } }
+  .finding-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 26px 24px; }
+  .finding-card h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+  .finding-card .fsub { color: var(--text-tertiary); font-size: 11.5px; margin-top: 3px; font-family: var(--mono); }
+  .donut-row { display: flex; align-items: center; gap: 28px; margin-top: 18px; flex-wrap: wrap; }
+  .donut-legend { display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+  .donut-legend .lg { display: flex; align-items: center; gap: 8px; }
+  .donut-legend .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .donut-legend .lg b { font-family: var(--mono); color: var(--text-secondary); font-weight: 500; margin-left: auto; padding-left: 14px; }
+  .health-list { margin-top: 20px; }
+  .health-row { margin-bottom: 18px; }
+  .health-row .hr-top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+  .health-row .hr-top .hn { color: var(--text-primary); font-weight: 500; }
+  .health-row .hr-top .hc { font-family: var(--mono); color: var(--text-secondary); }
+  .health-row .hr-track { height: 8px; background: var(--gridline); border-radius: 4px; overflow: hidden; position: relative; }
+  .health-row .hr-fill { height: 100%; border-radius: 4px; }
+  .health-axis { display: flex; justify-content: space-between; margin-top: 4px; border-top: 1px solid var(--gridline); padding-top: 7px; }
+  .health-axis span { font-size: 10px; color: var(--text-tertiary); font-family: var(--mono); }
+
+  /* ---- filter bar ---- */
+  .filter-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+  .filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+  .filter-row:last-child { margin-bottom: 0; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .field input, .field select {
+    padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--page); color: var(--text-primary); font-size: 12.5px; min-width: 150px;
+  }
+  .field input[type=date] { min-width: 132px; color-scheme: dark; }
+  .field.grow input { min-width: 240px; }
+  .btn { padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font-size: 12.5px; cursor: pointer; font-weight: 500; transition: border-color .12s, background .12s; }
+  .btn.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+  .btn:hover { border-color: var(--border-strong); }
+  .btn.primary:hover { opacity: .9; }
+  .toggle-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .platform-checks { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 4px; }
+  .platform-checks label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-primary); cursor: pointer; }
+  .platform-checks .n { color: var(--text-tertiary); font-size: 10.5px; font-family: var(--mono); }
+  .card .platform-badge {
+    position: absolute; top: 8px; right: 8px; z-index: 2;
+    background: rgba(10,12,16,0.75); backdrop-filter: blur(4px); color: #fff; font-size: 9.5px; font-weight: 600;
+    padding: 3px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; border: 1px solid rgba(255,255,255,0.12);
+  }
+  .active-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--series-1-dim); color: var(--series-1); border: 1px solid rgba(64,152,255,0.35); padding: 4px 10px; border-radius: 999px; font-size: 11.5px; display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .chip button { background: none; border: none; color: var(--series-1); cursor: pointer; font-size: 13px; line-height: 1; padding: 0; }
+
+  /* ---- result bar / pagination ---- */
+  .result-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 12px; color: var(--text-secondary); font-family: var(--mono); }
+  .result-bar .rb-left { display: flex; align-items: center; gap: 12px; }
+  .result-bar .rb-left .btn { font-family: -apple-system, "Segoe UI", sans-serif; padding: 5px 12px; font-size: 11.5px; }
+  .pager { display: flex; align-items: center; gap: 8px; }
+  .pager select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font-size: 12px; }
+  .pager button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font-size: 12px; cursor: pointer; }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .pager button:not(:disabled):hover { border-color: var(--border-strong); }
+
+  /* ---- selection bar ---- */
+  .selection-bar {
+    position: sticky; top: 58px; z-index: 15;
+    display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--series-1); color: #fff; border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px;
+    font-size: 12.5px; box-shadow: 0 8px 24px -8px rgba(64,152,255,0.5);
+  }
+  .selection-bar.show { display: flex; }
+  .selection-bar button { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 5px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 500; }
+  .selection-bar button:hover { background: rgba(255,255,255,0.28); }
+
+  /* ---- grid / cards ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    cursor: pointer;
+    transition: border-color .12s, transform .12s;
+  }
+  .card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .card.selected { outline: 2px solid var(--series-1); outline-offset: -1px; }
+  .card .checkbox {
+    position: absolute; top: 8px; left: 8px; z-index: 2;
+    width: 19px; height: 19px; border-radius: 5px;
+    background: rgba(10,12,16,0.6); backdrop-filter: blur(4px); border: 1.5px solid rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff;
+  }
+  .card.selected .checkbox { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .card .media-box { aspect-ratio: 1 / 1; background: var(--page); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .card .media-box img, .card .media-box video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .card .no-media { padding: 10px; text-align: center; color: var(--text-tertiary); font-size: 11.5px; }
+  .card .body { padding: 10px 12px 12px; }
+  .card .caption { font-size: 12px; line-height: 1.4; max-height: 51px; overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px; color: var(--text-primary); }
+  .card .meta { font-size: 10.5px; color: var(--text-tertiary); display: flex; justify-content: space-between; margin-bottom: 4px; font-family: var(--mono); }
+  .card .username { font-weight: 600; color: var(--text-primary); cursor: pointer; font-family: -apple-system, "Segoe UI", sans-serif; }
+  .card .username:hover { color: var(--series-1); }
+  .card .badge-row { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; flex-wrap: wrap; }
+  .card .lang-pill { background: var(--series-1-dim); color: var(--series-1); border-radius: 4px; padding: 1.5px 6px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; font-family: var(--mono); }
+  .card .entity-pill { background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1.5px 8px; font-size: 10px; }
+  .card .handle-pill { background: rgba(46,203,108,0.12); color: var(--good); border-radius: 999px; padding: 1.5px 8px; font-size: 10px; font-weight: 600; }
+  .card .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .card .tags span { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 7px; font-size: 10px; color: var(--text-secondary); cursor: pointer; }
+  .card .tags span:hover { color: var(--series-1); border-color: rgba(64,152,255,0.4); }
+  .card a.shortcode { font-size: 10.5px; color: var(--series-1); text-decoration: none; font-family: var(--mono); }
+
+  #load-more { display: none; }
+  .empty { color: var(--text-tertiary); font-size: 12.5px; padding: 24px 0; text-align: center; }
+
+  /* ---- modal ---- */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(5,6,8,0.72); backdrop-filter: blur(2px); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; max-width: 920px; width: 100%; max-height: 88vh; overflow: auto; display: flex; flex-wrap: wrap; box-shadow: 0 24px 64px -16px rgba(0,0,0,0.6); }
+  .modal .mviewer { flex: 1 1 380px; background: var(--page); display: flex; align-items: center; justify-content: center; min-height: 320px; }
+  .modal .mviewer img, .modal .mviewer video { max-width: 100%; max-height: 70vh; }
+  .modal .mdetail { flex: 1 1 340px; padding: 20px; }
+  .modal .mdetail h3 { margin: 0 0 6px; font-size: 14.5px; }
+  .modal .mdetail .cap { font-size: 12.5px; line-height: 1.55; margin: 10px 0; white-space: pre-wrap; color: var(--text-primary); }
+  .modal .mdetail .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--gridline); color: var(--text-secondary); }
+  .modal .mdetail .row b { color: var(--text-primary); font-weight: 500; text-align: right; font-family: var(--mono); }
+  .modal .mclose { position: absolute; top: 10px; right: 14px; background: var(--surface-2); border: 1px solid var(--border); width: 30px; height: 30px; border-radius: 50%; font-size: 17px; cursor: pointer; color: var(--text-secondary); line-height: 1; z-index: 3; }
+  .modal .mclose:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .modal details { margin-top: 14px; font-size: 11.5px; }
+  .modal details summary { cursor: pointer; color: var(--text-secondary); }
+  .modal details pre { background: var(--page); padding: 10px; border-radius: 6px; overflow: auto; max-height: 220px; font-size: 10.5px; font-family: var(--mono); border: 1px solid var(--border); }
+  .modal-wrap { position: relative; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="dot"></span><b>socialwatch</b></div>
+
+    <div class="nav-item active" data-view="dashboard">
+      <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" data-view="posts">
+      <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7Z"/><path d="M14 3v4h4"/></svg>
+      Posts
+    </div>
+    <div class="nav-item" data-view="posts" data-scroll="panel-keywords">
+      <svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M9 4 7 20M17 4l-2 16"/></svg>
+      Keywords
+    </div>
+    <div class="nav-item" data-view="posts" data-scroll="panel-categories">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+      Categories
+    </div>
+    <div class="nav-item" data-view="posts" data-scroll="panel-accounts">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.3"/><path d="M15.7 13.2c2.6.5 4.3 2.6 4.3 5.3"/></svg>
+      Accounts
+    </div>
+
+    <div class="nav-sec">Platforms</div>
+    <div id="sidebar-platforms"></div>
+
+    <div class="sidebar-foot">
+      <div class="status-line"><span class="d" id="status-dot" style="background:var(--text-secondary)"></span><span id="status-text">loading…</span></div>
+      <div>Read-only dashboard · <span style="font-family:var(--mono)">Postgres RO</span></div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header>
+      <h1>socialwatch collection dashboard</h1>
+      <div class="sub" id="header-sub"></div>
+    </header>
+
+    <main>
+
+      <!-- ============ DASHBOARD VIEW ============ -->
+      <div class="view active" id="view-dashboard">
+        <div class="view-head">
+          <h1>Dashboard</h1>
+          <p>Your social media collection at a glance — real numbers from posts gathered by the live browser-based scraper, across every platform it has ever run.</p>
+        </div>
+
+        <div class="kpis kpis-3" id="dash-kpis"></div>
+
+        <section>
+          <h2><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/></svg>By platform</h2>
+          <div class="platform-grid" id="platform-grid"></div>
+        </section>
+
+        <section>
+          <h2><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Findings</h2>
+          <div class="findings-grid">
+            <div class="finding-card">
+              <h3>Languages</h3>
+              <div class="fsub" id="lang-sub">— analyzed posts</div>
+              <div class="donut-row">
+                <svg id="lang-donut" width="190" height="190" viewBox="0 0 190 190"></svg>
+                <div class="donut-legend" id="lang-legend"></div>
+              </div>
+            </div>
+            <div class="finding-card">
+              <h3>Collection health</h3>
+              <div class="fsub" id="health-sub">— tracked jobs</div>
+              <div class="health-list" id="health-list"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ POSTS VIEW ============ -->
+      <div class="view" id="view-posts">
+        <div class="view-head">
+          <h1>Posts</h1>
+          <p>Search, filter and export every post collected so far. Pick a platform, then narrow by category, keyword, date range or media status.</p>
+        </div>
+
+        <section>
+          <div class="panels">
+            <div class="panel" id="panel-keywords">
+              <h3>Top keywords</h3>
+              <input id="kw-search" placeholder="Filter keywords…" />
+              <div id="kw-list"></div>
+            </div>
+            <div class="panel" id="panel-categories">
+              <h3>Top categories</h3>
+              <input id="cat-search" placeholder="Filter categories…" />
+              <div id="cat-list"></div>
+            </div>
+            <div class="panel" id="panel-accounts">
+              <h3>Top accounts</h3>
+              <input id="acc-search" placeholder="Filter accounts…" />
+              <div id="acc-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Post &amp; media explorer</h2>
+
+          <div class="filter-card">
+            <div class="filter-row">
+              <div class="field grow">
+                <label>Search (caption, @username, shortcode, keyword, category)</label>
+                <input id="f-search" placeholder="e.g. heatwave, @narendramodi, DgsEU18SYQt…" />
+              </div>
+              <div class="field">
+                <label>Hashtag</label>
+                <input id="f-hashtag" placeholder="#hashtag" />
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="field grow">
+                <label>Platforms</label>
+                <div class="platform-checks" id="platform-checks"></div>
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="field">
+                <label>Category</label>
+                <select id="f-category"><option value="">any</option></select>
+              </div>
+              <div class="field">
+                <label>Keyword</label>
+                <select id="f-keyword"><option value="">any</option></select>
+              </div>
+              <div class="field">
+                <label>Media</label>
+                <select id="f-media">
+                  <option value="any">any</option>
+                  <option value="image">image</option>
+                  <option value="video">video</option>
+                  <option value="has_media">has downloaded media</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Download status</label>
+                <select id="f-download">
+                  <option value="any">any</option>
+                  <option value="downloaded">downloaded</option>
+                  <option value="missing">missing</option>
+                </select>
+              </div>
+            </div>
+            <div class="filter-row">
+              <div class="field">
+                <label>Published from</label>
+                <input type="date" id="f-date-from" />
+              </div>
+              <div class="field">
+                <label>Published to</label>
+                <input type="date" id="f-date-to" />
+              </div>
+              <div class="field">
+                <label>&nbsp;</label>
+                <div style="display:flex; gap:8px;">
+                  <button class="btn primary" id="btn-search">Search</button>
+                  <button class="btn" id="btn-reset">Reset</button>
+                </div>
+              </div>
+            </div>
+            <div class="filter-row">
+              <label class="toggle-row"><input type="checkbox" id="f-only-media" /> Only show posts with downloaded media</label>
+              <div class="active-chips" id="active-filters"></div>
+            </div>
+          </div>
+
+          <div class="selection-bar" id="selection-bar">
+            <span id="sel-count">0 selected</span>
+            <button id="sel-page">Select Page</button>
+            <button id="sel-clear">Clear Selection</button>
+            <button id="sel-copy-shortcodes">Copy Shortcodes</button>
+            <button id="sel-copy-urls">Copy URLs</button>
+            <button id="sel-export-csv">Export CSV</button>
+            <button id="sel-export-json">Export JSON</button>
+          </div>
+
+          <div class="result-bar">
+            <div class="rb-left">
+              <span id="result-count">—</span>
+              <button class="btn" id="btn-export-filtered" title="Export every post matching the current filters (up to 5000 rows), not just this page">⭳ Export filtered (CSV)</button>
+            </div>
+            <div class="pager">
+              <label>Page size
+                <select id="page-size">
+                  <option value="12">12</option>
+                  <option value="24" selected>24</option>
+                  <option value="48">48</option>
+                </select>
+              </label>
+              <button id="pg-prev">← Prev</button>
+              <span id="pg-label">Page 1</span>
+              <button id="pg-next">Next →</button>
+            </div>
+          </div>
+
+          <div class="grid" id="post-grid"></div>
+          <div class="empty" id="post-empty" style="display:none">No posts match these filters.</div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal-wrap">
+    <button class="mclose" id="modal-close">&times;</button>
+    <div class="modal" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   view switching (sidebar)
+   ============================================================ */
+function switchView(view, scrollId) {
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
+  document.querySelectorAll(".nav-item[data-view]").forEach(n => {
+    n.classList.toggle("active", n.dataset.view === view && !n.dataset.scroll);
+  });
+  if (scrollId) {
+    requestAnimationFrame(() => document.getElementById(scrollId)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+}
+document.querySelectorAll(".nav-item[data-view]").forEach(el => {
+  el.addEventListener("click", () => switchView(el.dataset.view, el.dataset.scroll));
+});
+
+/* ============================================================
+   shared state / helpers
+   ============================================================ */
+const filterState = { search:"", hashtag:"", keyword:"", category:"", account:"", media_filter:"any", download_status:"any", date_from:"", date_to:"", onlyMedia:false, platforms: new Set() };
+
+function platformsParam() {
+  return filterState.platforms.size === 0 ? "__none__" : [...filterState.platforms].join(",");
+}
+
+function fmtNum(n) { return (n ?? 0).toLocaleString(); }
+function esc(s) { return (s ?? "").toString().replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function timeAgo(iso) {
+  if (!iso) return "never";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h ago";
+  return Math.floor(s/86400) + "d ago";
+}
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+async function loadPlatforms() {
+  const r = await fetch("/api/platforms");
+  const d = await r.json();
+  filterState.platforms = new Set(d.map(p => p.platform)); // all checked by default
+  const box = document.getElementById("platform-checks");
+  box.innerHTML = d.map(p =>
+    `<label><input type="checkbox" data-platform="${esc(p.platform)}" checked /> ${esc(p.platform)} <span class="n">(${fmtNum(p.post_count)})</span></label>`
+  ).join("");
+  [...box.querySelectorAll("input[type=checkbox]")].forEach(cb => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) filterState.platforms.add(cb.dataset.platform); else filterState.platforms.delete(cb.dataset.platform);
+      pageState.page = 1;
+      refreshAll();
+    });
+  });
+}
+
+function setOnlyPlatform(platform) {
+  filterState.platforms = new Set([platform]);
+  const box = document.getElementById("platform-checks");
+  [...box.querySelectorAll("input[type=checkbox]")].forEach(cb => { cb.checked = cb.dataset.platform === platform; });
+  pageState.page = 1;
+  refreshAll();
+}
+
+function refreshAll() {
+  loadOverview();
+  loadKeywords();
+  loadCategories();
+  loadAccounts();
+  loadFilterOptions();
+  fetchPosts();
+}
+const pageState = { page: 1, pageSize: 24, total: 0 };
+const postsById = new Map();
+const selected = new Set();
+let currentPageIds = [];
+
+/* ============================================================
+   DASHBOARD VIEW
+   ============================================================ */
+function sparklineSvg(points, w, h) {
+  if (!points.length) return "";
+  const max = Math.max(1, ...points.map(p => p.count));
+  const step = w / Math.max(1, points.length - 1);
+  const coords = points.map((p, i) => [i*step, h - (p.count/max)*(h-3) - 1.5]);
+  const path = coords.map((c, i) => (i===0?"M":"L") + c[0].toFixed(1) + "," + c[1].toFixed(1)).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${path}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+async function loadDashboardOverview() {
+  const r = await fetch("/api/overview?platforms=" + encodeURIComponent(platformsParam()));
+  const d = await r.json();
+  updateStatus(d);
+  const pct = d.posts_total ? Math.round((d.handle_tracked_posts / d.posts_total) * 100) : 0;
+  const ICO_PEOPLE = `<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.3"/><path d="M15.7 13.2c2.6.5 4.3 2.6 4.3 5.3"/></svg>`;
+  const ICO_PULSE = `<svg viewBox="0 0 24 24"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>`;
+  const ICO_USERCHECK = `<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16.5 12.5l2 2 3.5-3.5"/></svg>`;
+  document.getElementById("dash-kpis").innerHTML = `
+    <div class="tile"><div class="tico">${ICO_PEOPLE}</div><div class="value">${fmtNum(d.accounts_total)}</div><div class="label">Total accounts</div><div class="sub">authors seen across selected platforms</div></div>
+    <div class="tile"><div class="tico">${ICO_PULSE}</div><div class="value">${fmtNum(d.posts_total)}</div><div class="label">Posts collected</div><div class="sub">${fmtNum(d.run_ok_today)} job runs today</div><div class="spark">${sparklineSvg(d.posts_last_14d || [], 130, 34)}</div></div>
+    <div class="tile"><div class="tico">${ICO_USERCHECK}</div><div class="value">${fmtNum(d.handle_tracked_posts)}</div><div class="label">Handle-tracked posts</div><div class="sub">${pct}% of total · from accounts followed directly, rest via keyword/hashtag search</div></div>
+  `;
+}
+
+function updateStatus(d) {
+  const dot = document.getElementById("status-dot");
+  const txt = document.getElementById("status-text");
+  const freshMin = d.last_run_ok_at ? (Date.now() - new Date(d.last_run_ok_at).getTime())/60000 : Infinity;
+  let label;
+  if (freshMin < 20) { dot.style.background = "var(--good)"; label = "collecting — last save " + timeAgo(d.last_run_ok_at); }
+  else if (freshMin < 60) { dot.style.background = "var(--warning)"; label = "slow — last save " + timeAgo(d.last_run_ok_at); }
+  else { dot.style.background = "var(--critical)"; label = "idle — last save " + timeAgo(d.last_run_ok_at); }
+  txt.textContent = label;
+  document.getElementById("header-sub").textContent = label;
+}
+
+const PLATFORM_ICON = {
+  instagram: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1"/></svg>`,
+  youtube: `<svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10.5 9.2v5.6l5-2.8Z" fill="currentColor" stroke="none"/></svg>`,
+  facebook: `<svg viewBox="0 0 24 24"><path d="M14 21v-7h2.5l.5-3H14V9c0-1 .3-1.7 1.8-1.7H17V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2V11H8v3h2.5v7Z"/></svg>`,
+  telegram: `<svg viewBox="0 0 24 24"><path d="m3 11 17-7-3 16-6-4.5L8 18l-.5-5Z"/><path d="m7.5 12.5 12.5-8.5"/></svg>`,
+  mastodon: `<svg viewBox="0 0 24 24"><path d="M6 7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H10l-3 3v-3a3 3 0 0 1-3-3Z"/><path d="M9 9v3M15 9v3"/></svg>`,
+  snapchat: `<svg viewBox="0 0 24 24"><path d="M12 4c2.5 0 4 1.8 4 4.2v2c0 .8 1.2 2 2.5 2.3-.3.9-1.4 1.3-2 1.5.2.6.1 1-.3 1.2-.6.3-1.4.1-2 .4-.7.4-1.1 1.4-2.2 1.4s-1.5-1-2.2-1.4c-.6-.3-1.4-.1-2-.4-.4-.2-.5-.6-.3-1.2-.6-.2-1.7-.6-2-1.5 1.3-.3 2.5-1.5 2.5-2.3v-2C8 5.8 9.5 4 12 4Z"/></svg>`,
+  x: `<svg viewBox="0 0 24 24"><path d="M5 4l14 16M19 4 5 20"/></svg>`,
+  tiktok: `<svg viewBox="0 0 24 24"><path d="M14 4v10.5a3 3 0 1 1-3-3"/><path d="M14 4c0 2.5 1.8 4.5 4 4.8"/></svg>`,
+  bluesky: `<svg viewBox="0 0 24 24"><path d="M12 7c-1-2.5-4-4-6-3.5-1 2 .5 5.5 3 7-2.5-1-5 .5-5 2.5 0 2 2.5 3 4.5 2-1.5 1.5-1 3.5 1 3.5s2.5-2 2.5-2 1 2 3 2 2.5-2 1-3.5c2 1 4.5 0 4.5-2 0-2-2.5-3.5-5-2.5 2.5-1.5 4-5 3-7-2-.5-5 1-6 3.5Z"/></svg>`,
+  reddit: `<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><circle cx="9" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="14" r="1" fill="currentColor" stroke="none"/><path d="M9 17c1 .8 4 .8 5 0"/><path d="M12 8V4M12 4l3 1"/><circle cx="16" cy="5.5" r="1.3"/><circle cx="19" cy="14" r="1.6"/><circle cx="5" cy="14" r="1.6"/></svg>`,
+};
+const PLATFORM_ICON_FALLBACK = (name) => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><text x="12" y="15.5" text-anchor="middle" font-size="9" fill="currentColor" stroke="none" font-family="sans-serif">${name.slice(0,2).toUpperCase()}</text></svg>`;
+
+async function loadPlatformSummary() {
+  const r = await fetch("/api/platform-summary");
+  const rows = (await r.json()).filter(p => p.posts_total > 0 || p.jobs_total > 0);
+
+  document.getElementById("platform-grid").innerHTML = rows.map(p => {
+    const progress = p.jobs_total ? Math.round((p.jobs_ok / p.jobs_total) * 100) : 0;
+    return `
+    <div class="platform-card">
+      <div class="phead">
+        <div class="pavatar">${PLATFORM_ICON[p.platform] || PLATFORM_ICON_FALLBACK(p.platform)}</div>
+        <div class="pname">${esc(p.platform)}</div>
+        <div class="plive ${p.live ? "live" : ""}"><span class="d"></span>${p.live ? "live" : "not running"}</div>
+      </div>
+      <div class="prows">
+        <div><div class="l">Posts</div><div class="v">${fmtNum(p.posts_total)}</div></div>
+        <div><div class="l">New 24h</div><div class="v good">${fmtNum(p.new_24h)}</div></div>
+        <div><div class="l">Errors</div><div class="v ${p.errors ? "crit" : ""}">${fmtNum(p.errors)}</div></div>
+      </div>
+      <div class="pbar"><div style="width:${progress}%"></div></div>
+    </div>`;
+  }).join("");
+
+  // keep the sidebar's platform shortcuts in sync with the same real data
+  document.getElementById("sidebar-platforms").innerHTML = rows.map(p => `
+    <div class="nav-item" data-view="posts" data-platform="${esc(p.platform)}">
+      <span class="plat-dot ${p.live ? "live" : ""}"></span>
+      <span style="text-transform:capitalize">${esc(p.platform)}</span>
+      <span class="n">${fmtNum(p.posts_total)}</span>
+    </div>`).join("");
+  [...document.querySelectorAll("#sidebar-platforms .nav-item")].forEach(el => {
+    el.addEventListener("click", () => { switchView("posts"); setOnlyPlatform(el.dataset.platform); });
+  });
+}
+
+function polarPoint(cx, cy, r, angleDeg) {
+  const a = (angleDeg - 90) * Math.PI / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+}
+function donutArc(cx, cy, r, startAngle, endAngle) {
+  const large = endAngle - startAngle > 180 ? 1 : 0;
+  const [x1,y1] = polarPoint(cx, cy, r, startAngle);
+  const [x2,y2] = polarPoint(cx, cy, r, endAngle);
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
+}
+
+const LANG_NAMES = { en:"English", hi:"Hindi", fr:"French", de:"German", id:"Indonesian", mr:"Marathi", gu:"Gujarati", es:"Spanish", sv:"Swedish", af:"Afrikaans", other:"Other" };
+async function loadLanguages() {
+  const r = await fetch("/api/languages?platforms=" + encodeURIComponent(platformsParam()));
+  const d = await r.json();
+  document.getElementById("lang-sub").textContent = `${fmtNum(d.analyzed_total)} posts with a detected language`;
+  const colors = ["var(--cat-1)","var(--cat-2)","var(--cat-3)","var(--cat-4)"];
+  const total = Math.max(1, d.items.reduce((s,x) => s + x.count, 0));
+  let angle = 0;
+  const r_ = 78, cx = 95, cy = 95, stroke = 27;
+  const paths = d.items.map((item, i) => {
+    const color = item.language === "other" ? "var(--cat-other)" : colors[i % colors.length];
+    const sweep = item.count / total * 359.5; // leave a hairline gap at 360
+    const path = donutArc(cx, cy, r_, angle, angle + sweep);
+    angle += sweep + 0.5;
+    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="butt"/>`;
+  }).join("");
+  document.getElementById("lang-donut").innerHTML = paths +
+    `<text x="95" y="91" text-anchor="middle" font-size="23" font-weight="700" fill="var(--text-primary)" font-family="var(--mono)">${fmtNum(total)}</text>` +
+    `<text x="95" y="110" text-anchor="middle" font-size="11" fill="var(--text-tertiary)">posts</text>`;
+  document.getElementById("lang-legend").innerHTML = d.items.map((item, i) => {
+    const color = item.language === "other" ? "var(--cat-other)" : colors[i % colors.length];
+    return `<div class="lg"><span class="sw" style="background:${color}"></span>${esc(LANG_NAMES[item.language] || item.language)}<b>${fmtNum(item.count)}</b></div>`;
+  }).join("");
+}
+
+const JOB_BUCKETS = [
+  { key: "ok", label: "Collected (ok)", color: "var(--good)" },
+  { key: "pending", label: "Queued (pending)", color: "var(--text-tertiary)" },
+  { key: "backoff", label: "Throttled (backoff)", color: "var(--warning)" },
+  { key: "blocked_error", label: "Blocked / error", color: "var(--critical)" },
+];
+async function loadCollectionHealth() {
+  const r = await fetch("/api/overview?platforms=" + encodeURIComponent(platformsParam()));
+  const d = await r.json();
+  const jobs = d.jobs_by_status || {};
+  const blockedError = (jobs.blocked||0) + (jobs.error||0) + (jobs.layout_changed||0);
+  const values = { ok: jobs.ok||0, pending: jobs.pending||0, backoff: jobs.backoff||0, blocked_error: blockedError };
+  const total = Object.values(values).reduce((a,b)=>a+b, 0);
+  document.getElementById("health-sub").textContent = `${fmtNum(total)} jobs tracked`;
+  const max = Math.max(1, ...Object.values(values));
+  const rows = JOB_BUCKETS.map(b => `
+    <div class="health-row">
+      <div class="hr-top"><span class="hn">${b.label}</span><span class="hc">${fmtNum(values[b.key])}</span></div>
+      <div class="hr-track"><div class="hr-fill" style="width:${values[b.key]/max*100}%; background:${b.color}"></div></div>
+    </div>`).join("");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => `<span>${fmtNum(Math.round(max*f))}</span>`).join("");
+  document.getElementById("health-list").innerHTML = rows + `<div class="health-axis">${ticks}</div>`;
+}
+
+/* ============================================================
+   POSTS VIEW — explorer (search/filter/grid/modal/export)
+   ============================================================ */
+async function loadOverview() {
+  // header status strip reuses the same overview call the dashboard view uses
+  const r = await fetch("/api/overview?platforms=" + encodeURIComponent(platformsParam()));
+  updateStatus(await r.json());
+}
+
+function renderBars(container, rows, nameKey, countKey, onClick) {
+  const max = Math.max(1, ...rows.map(r => r[countKey]));
+  container.innerHTML = rows.length ? rows.map(r => `
+    <div class="bar-row" data-val="${esc(r[nameKey])}">
+      <div class="name" title="${esc(r[nameKey])}">${esc(r[nameKey]) || "(none)"}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${r[countKey]/max*100}%"></div></div>
+      <div class="count">${fmtNum(r[countKey])}</div>
+    </div>`).join("") : `<div class="empty">No data</div>`;
+  [...container.querySelectorAll(".bar-row")].forEach((el, i) => el.addEventListener("click", () => onClick(rows[i])));
+}
+
+async function loadKeywords() {
+  const search = document.getElementById("kw-search").value;
+  const r = await fetch("/api/keywords?search=" + encodeURIComponent(search) + "&limit=15&platforms=" + encodeURIComponent(platformsParam()));
+  renderBars(document.getElementById("kw-list"), await r.json(), "keyword", "post_count", row => applyQuickFilter("keyword", row.keyword));
+}
+async function loadCategories() {
+  const search = document.getElementById("cat-search").value;
+  const r = await fetch("/api/categories?search=" + encodeURIComponent(search) + "&limit=15&platforms=" + encodeURIComponent(platformsParam()));
+  const rows = (await r.json()).map(x => ({ label: x.category + " / " + x.subcategory, post_count: x.post_count, category: x.category }));
+  renderBars(document.getElementById("cat-list"), rows, "label", "post_count", row => applyQuickFilter("category", row.category));
+}
+async function loadAccounts() {
+  const search = document.getElementById("acc-search").value;
+  const r = await fetch("/api/accounts?search=" + encodeURIComponent(search) + "&limit=15&platforms=" + encodeURIComponent(platformsParam()));
+  renderBars(document.getElementById("acc-list"), await r.json(), "username", "post_count", row => applyQuickFilter("account", row.username));
+}
+
+async function loadFilterOptions() {
+  const plat = encodeURIComponent(platformsParam());
+  const r = await fetch("/api/filter-options?platforms=" + plat);
+  const d = await r.json();
+  const sel = document.getElementById("f-category");
+  sel.innerHTML = `<option value="">any</option>`;
+  const catOpts = d.categories.map(c => `<option value="${esc(c.category)}">${esc(c.category)} (${c.post_count})</option>`);
+  sel.insertAdjacentHTML("beforeend", catOpts.join(""));
+  sel.value = filterState.category;
+
+  const kwr = await fetch("/api/keywords?limit=150&platforms=" + plat);
+  const kws = await kwr.json();
+  const ksel = document.getElementById("f-keyword");
+  ksel.innerHTML = `<option value="">any</option>`;
+  const kwOpts = kws.map(k => `<option value="${esc(k.keyword)}">${esc(k.keyword)} (${k.post_count})</option>`);
+  ksel.insertAdjacentHTML("beforeend", kwOpts.join(""));
+  ksel.value = filterState.keyword;
+}
+
+function applyQuickFilter(kind, value) {
+  filterState[kind] = value;
+  syncFormFromState();
+  pageState.page = 1;
+  renderActiveFilters();
+  fetchPosts();
+}
+
+function syncFormFromState() {
+  document.getElementById("f-search").value = filterState.search;
+  document.getElementById("f-hashtag").value = filterState.hashtag;
+  document.getElementById("f-category").value = filterState.category;
+  document.getElementById("f-keyword").value = filterState.keyword;
+  document.getElementById("f-media").value = filterState.media_filter;
+  document.getElementById("f-download").value = filterState.download_status;
+  document.getElementById("f-date-from").value = filterState.date_from;
+  document.getElementById("f-date-to").value = filterState.date_to;
+}
+
+function renderActiveFilters() {
+  const box = document.getElementById("active-filters");
+  const chips = [];
+  if (filterState.keyword) chips.push(["keyword", filterState.keyword]);
+  if (filterState.category) chips.push(["category", filterState.category]);
+  if (filterState.account) chips.push(["account", filterState.account]);
+  if (filterState.hashtag) chips.push(["hashtag", filterState.hashtag]);
+  box.innerHTML = chips.map(([k,v]) => `<span class="chip">${k}: ${esc(v)} <button data-k="${k}">×</button></span>`).join("");
+  [...box.querySelectorAll("button")].forEach(b => b.addEventListener("click", () => {
+    filterState[b.dataset.k] = "";
+    syncFormFromState();
+    renderActiveFilters();
+    pageState.page = 1;
+    fetchPosts();
+  }));
+}
+
+function mediaTag(media) {
+  const img = (media||[]).find(m => m.kind === "image" && m.url);
+  const vid = (media||[]).find(m => m.kind === "video" && m.url);
+  const thumb = (media||[]).find(m => m.kind === "thumbnail" && m.url);
+  if (vid) return `<video src="${vid.url}" ${thumb?`poster="${thumb.url}"`:""} controls preload="metadata"></video>`;
+  if (img) return `<img src="${img.url}" loading="lazy" />`;
+  if (thumb) return `<img src="${thumb.url}" loading="lazy" />`;
+  return `<div class="no-media">no downloaded media</div>`;
+}
+
+function hasDownloadedMedia(media) {
+  return (media||[]).some(m => m.status === "downloaded");
+}
+
+function postFilterParams(extra) {
+  return new URLSearchParams({
+    search: filterState.search, hashtag: filterState.hashtag, keyword: filterState.keyword,
+    category: filterState.category, account: filterState.account,
+    media_filter: filterState.onlyMedia && filterState.media_filter === "any" ? "has_media" : filterState.media_filter,
+    download_status: filterState.onlyMedia ? "downloaded" : filterState.download_status,
+    date_from: filterState.date_from, date_to: filterState.date_to,
+    platforms: platformsParam(),
+    ...extra,
+  });
+}
+
+async function fetchPosts() {
+  const offset = (pageState.page - 1) * pageState.pageSize;
+  const params = postFilterParams({ limit: pageState.pageSize, offset });
+  const r = await fetch("/api/posts?" + params.toString());
+  const d = await r.json();
+  pageState.total = d.total;
+  renderGrid(d.items);
+  renderResultBar(offset, d.items.length);
+}
+
+function renderResultBar(offset, count) {
+  const from = pageState.total === 0 ? 0 : offset + 1;
+  const to = offset + count;
+  document.getElementById("result-count").textContent = `Showing ${fmtNum(from)}-${fmtNum(to)} of ${fmtNum(pageState.total)}`;
+  const totalPages = Math.max(1, Math.ceil(pageState.total / pageState.pageSize));
+  document.getElementById("pg-label").textContent = `Page ${pageState.page} of ${totalPages}`;
+  document.getElementById("pg-prev").disabled = pageState.page <= 1;
+  document.getElementById("pg-next").disabled = pageState.page >= totalPages;
+}
+
+function entityPill(p) {
+  const ar = p.analysis_result;
+  if (!ar || !ar.entities) return "";
+  const ent = ar.entities;
+  const label = (ent.organization && ent.organization[0]) || (ent.country && ent.country[0]);
+  return label ? `<span class="entity-pill">${esc(label)}</span>` : "";
+}
+
+function renderGrid(items) {
+  const grid = document.getElementById("post-grid");
+  grid.innerHTML = "";
+  document.getElementById("post-empty").style.display = items.length === 0 ? "block" : "none";
+  currentPageIds = items.map(p => p.id);
+  for (const p of items) {
+    postsById.set(p.id, p);
+    const caption = p.title || p.text || "";
+    const kw = (p.search_queries || [])[0];
+    const cat = (p.categories || [])[0];
+    const card = document.createElement("div");
+    card.className = "card" + (selected.has(p.id) ? " selected" : "");
+    card.dataset.id = p.id;
+    card.innerHTML = `
+      <div class="checkbox">${selected.has(p.id) ? "✓" : ""}</div>
+      <div class="platform-badge">${esc(p.platform)}</div>
+      <div class="media-box">${mediaTag(p.media)}</div>
+      <div class="body">
+        <div class="badge-row">
+          ${p.language ? `<span class="lang-pill">${esc(p.language)}</span>` : ""}
+          ${p.handle_tracked ? `<span class="handle-pill">handle</span>` : ""}
+          ${entityPill(p)}
+        </div>
+        <div class="caption">${esc(caption).slice(0,160) || "<em>no caption</em>"}</div>
+        <div class="meta"><span class="username" data-user="${esc(p.author_username||'')}">${esc(p.author_display_name || p.author_username || "unknown")}</span><span>${p.published_at ? new Date(p.published_at).toLocaleDateString() : ""}</span></div>
+        <div class="meta"><span>♥ ${fmtNum(p.likes)}</span><span>💬 ${fmtNum(p.comments)}</span></div>
+        <div class="tags">
+          ${kw ? `<span data-kw="${esc(kw)}">#${esc(kw)}</span>` : ""}
+          ${cat ? `<span data-cat="${esc(cat.split('/')[0])}">${esc(cat)}</span>` : ""}
+        </div>
+        ${p.post_url ? `<div style="margin-top:8px"><a class="shortcode" href="${esc(p.post_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(p.post_id)} ↗</a></div>` : ""}
+      </div>`;
+    grid.appendChild(card);
+
+    card.querySelector(".checkbox").addEventListener("click", (e) => { e.stopPropagation(); toggleSelect(p.id); });
+    const uname = card.querySelector(".username");
+    if (p.author_username) uname.addEventListener("click", (e) => { e.stopPropagation(); applyQuickFilter("account", p.author_username); });
+    const kwTag = card.querySelector("[data-kw]");
+    if (kwTag) kwTag.addEventListener("click", (e) => { e.stopPropagation(); applyQuickFilter("keyword", kwTag.dataset.kw); });
+    const catTag = card.querySelector("[data-cat]");
+    if (catTag) catTag.addEventListener("click", (e) => { e.stopPropagation(); applyQuickFilter("category", catTag.dataset.cat); });
+    card.addEventListener("click", () => openModal(p.id));
+  }
+}
+
+function toggleSelect(id) {
+  if (selected.has(id)) selected.delete(id); else selected.add(id);
+  updateSelectionUI();
+}
+function updateSelectionUI() {
+  const bar = document.getElementById("selection-bar");
+  bar.classList.toggle("show", selected.size > 0);
+  document.getElementById("sel-count").textContent = `${selected.size} selected`;
+  for (const card of document.querySelectorAll(".card")) {
+    const id = Number(card.dataset.id);
+    const on = selected.has(id);
+    card.classList.toggle("selected", on);
+    card.querySelector(".checkbox").textContent = on ? "✓" : "";
+  }
+}
+document.getElementById("sel-page").addEventListener("click", () => { currentPageIds.forEach(id => selected.add(id)); updateSelectionUI(); });
+document.getElementById("sel-clear").addEventListener("click", () => { selected.clear(); updateSelectionUI(); });
+document.getElementById("sel-copy-shortcodes").addEventListener("click", () => {
+  const text = [...selected].map(id => postsById.get(id)?.post_id).filter(Boolean).join("\n");
+  navigator.clipboard.writeText(text);
+});
+document.getElementById("sel-copy-urls").addEventListener("click", () => {
+  const text = [...selected].map(id => postsById.get(id)?.post_url).filter(Boolean).join("\n");
+  navigator.clipboard.writeText(text);
+});
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+document.getElementById("sel-export-csv").addEventListener("click", () => {
+  const cols = ["id","post_id","post_url","author_username","title","text","published_at","likes","comments"];
+  const rows = [...selected].map(id => postsById.get(id)).filter(Boolean);
+  const csvEsc = v => `"${(v ?? "").toString().replace(/"/g,'""')}"`;
+  const lines = [cols.join(","), ...rows.map(r => cols.map(c => csvEsc(r[c])).join(","))];
+  download("socialwatch_selected_posts.csv", lines.join("\n"), "text/csv");
+});
+document.getElementById("sel-export-json").addEventListener("click", () => {
+  const rows = [...selected].map(id => postsById.get(id)).filter(Boolean);
+  download("socialwatch_selected_posts.json", JSON.stringify(rows, null, 2), "application/json");
+});
+document.getElementById("btn-export-filtered").addEventListener("click", () => {
+  const params = postFilterParams({ fmt: "csv" });
+  window.location.href = "/api/posts/export?" + params.toString();
+});
+
+function openModal(id) {
+  const p = postsById.get(id);
+  if (!p) return;
+  fetch(`/api/posts/${id}`).then(r => r.json()).then(full => renderModal(full));
+}
+function renderModal(p) {
+  const caption = p.title || p.text || "";
+  const vid = (p.media||[]).find(m => m.kind === "video" && m.url);
+  const img = (p.media||[]).find(m => m.kind === "image" && m.url);
+  const thumb = (p.media||[]).find(m => m.kind === "thumbnail" && m.url);
+  let viewer = `<div class="no-media" style="padding:40px">no downloaded media</div>`;
+  if (vid) viewer = `<video src="${vid.url}" ${thumb?`poster="${thumb.url}"`:""} controls></video>`;
+  else if (img) viewer = `<img src="${img.url}" />`;
+  else if (thumb) viewer = `<img src="${thumb.url}" />`;
+  const ar = p.analysis_result || {};
+  const ent = ar.entities || {};
+  const entityLine = [...(ent.organization||[]), ...(ent.country||[])].join(", ");
+
+  document.getElementById("modal-body").innerHTML = `
+    <div class="mviewer">${viewer}</div>
+    <div class="mdetail">
+      <h3>${esc(p.author_display_name || p.author_username || "unknown")} ${p.author_verified ? "✓" : ""}</h3>
+      <div style="color:var(--text-secondary); font-size:12.5px;">@${esc(p.author_username||"")} ${p.author_follower_count ? "· " + fmtNum(p.author_follower_count) + " followers" : ""}</div>
+      <div class="cap">${esc(caption) || "<em>no caption</em>"}</div>
+      <div class="row"><span>Platform</span><b style="text-transform:capitalize">${esc(p.platform)}</b></div>
+      <div class="row"><span>Shortcode</span><b>${esc(p.post_id)}</b></div>
+      <div class="row"><span>Published</span><b>${p.published_at ? new Date(p.published_at).toLocaleString() : "unknown"}</b></div>
+      <div class="row"><span>Collected</span><b>${p.first_collected_at ? new Date(p.first_collected_at).toLocaleString() : ""}</b></div>
+      <div class="row"><span>Likes / Comments</span><b>${fmtNum(p.likes)} / ${fmtNum(p.comments)}</b></div>
+      <div class="row"><span>Language</span><b>${esc(p.language || "—")}</b></div>
+      <div class="row"><span>Discovery</span><b>${p.handle_tracked ? "followed account" : "keyword / hashtag search"}</b></div>
+      <div class="row"><span>Keyword(s)</span><b>${esc((p.search_queries||[]).join(", "))}</b></div>
+      <div class="row"><span>Category(s)</span><b>${esc((p.categories||[]).join(", "))}</b></div>
+      <div class="row"><span>CSV source</span><b>${esc((p.csv_sources||[]).join(", ") || "—")}</b></div>
+      <div class="row"><span>Hashtags</span><b>${esc((p.hashtags||[]).join(", ") || "—")}</b></div>
+      ${entityLine ? `<div class="row"><span>Entities mentioned</span><b>${esc(entityLine)}</b></div>` : ""}
+      <div style="margin-top:12px"><a class="shortcode" href="${esc(p.post_url)}" target="_blank" rel="noopener">Open original ↗</a></div>
+      <details><summary>Raw / extracted fields</summary><pre>${esc(JSON.stringify({extracted: p.extracted, raw: p.raw, analysis: p.analysis_result}, null, 2))}</pre></details>
+    </div>`;
+  document.getElementById("modal-overlay").classList.add("show");
+}
+document.getElementById("modal-close").addEventListener("click", () => document.getElementById("modal-overlay").classList.remove("show"));
+document.getElementById("modal-overlay").addEventListener("click", (e) => { if (e.target.id === "modal-overlay") e.currentTarget.classList.remove("show"); });
+
+document.getElementById("btn-search").addEventListener("click", () => {
+  filterState.search = document.getElementById("f-search").value;
+  filterState.hashtag = document.getElementById("f-hashtag").value;
+  filterState.category = document.getElementById("f-category").value;
+  filterState.keyword = document.getElementById("f-keyword").value;
+  filterState.media_filter = document.getElementById("f-media").value;
+  filterState.download_status = document.getElementById("f-download").value;
+  filterState.date_from = document.getElementById("f-date-from").value;
+  filterState.date_to = document.getElementById("f-date-to").value;
+  pageState.page = 1;
+  renderActiveFilters();
+  fetchPosts();
+});
+document.getElementById("btn-reset").addEventListener("click", () => {
+  Object.assign(filterState, { search:"", hashtag:"", keyword:"", category:"", account:"", media_filter:"any", download_status:"any", date_from:"", date_to:"", onlyMedia:false });
+  document.getElementById("f-only-media").checked = false;
+  syncFormFromState();
+  renderActiveFilters();
+  pageState.page = 1;
+  fetchPosts();
+});
+document.getElementById("f-only-media").addEventListener("change", (e) => {
+  filterState.onlyMedia = e.target.checked;
+  pageState.page = 1;
+  fetchPosts();
+});
+document.getElementById("f-search").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("btn-search").click(); });
+
+document.getElementById("page-size").addEventListener("change", (e) => {
+  pageState.pageSize = Number(e.target.value);
+  pageState.page = 1;
+  fetchPosts();
+});
+document.getElementById("pg-prev").addEventListener("click", () => { if (pageState.page > 1) { pageState.page--; fetchPosts(); } });
+document.getElementById("pg-next").addEventListener("click", () => { pageState.page++; fetchPosts(); });
+
+document.getElementById("kw-search").addEventListener("input", debounce(loadKeywords, 250));
+document.getElementById("cat-search").addEventListener("input", debounce(loadCategories, 250));
+document.getElementById("acc-search").addEventListener("input", debounce(loadAccounts, 250));
+
+/* ============================================================
+   boot
+   ============================================================ */
+function refreshDashboard() {
+  loadDashboardOverview();
+  loadPlatformSummary();
+  loadLanguages();
+  loadCollectionHealth();
+}
+
+(async function init() {
+  await loadPlatforms();
+  refreshDashboard();
+  loadKeywords();
+  loadCategories();
+  loadAccounts();
+  loadFilterOptions();
+  fetchPosts();
+  setInterval(refreshDashboard, 15000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>socialwatch dashboard</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-1-hover: #1b64be;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-1-hover: #6aabf1;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-1-hover: #6aabf1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page);
+  color: var(--text-primary); min-height: 100vh; padding: 20px 24px 40px; font-size: 14px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; }
+.muted { color: var(--text-secondary); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+.filters input, .filters select, .filters button { font: inherit; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 120px; }
+.filters button { cursor: pointer; min-width: 0; }
+.filters .primary { background: var(--series-1); color: #fff; border-color: transparent; }
+.dl { margin-left: auto; display: flex; gap: 6px; align-items: end; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .v { font-size: 26px; font-weight: 600; margin-top: 4px; }
+.tile .s { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+.card .sub { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+.wide { grid-column: 1 / -1; }
+.bars { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; gap: 4px 10px; align-items: center; }
+.bars .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.bars .track { height: 14px; position: relative; }
+.bars .bar { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bars .row:hover .bar, .bars .bar:hover { background: var(--series-1-hover); }
+.bars .num { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-secondary); text-align: right; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.col { fill: var(--series-1); }
+.col:hover, .col.hot { fill: var(--series-1-hover); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; border-bottom: 1px solid var(--axis); padding: 6px 8px; }
+td { border-bottom: 1px solid var(--grid); padding: 6px 8px; vertical-align: top; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.status { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+a { color: var(--series-1); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 10; }
+.err { color: var(--critical); }
+.tabs { display: flex; gap: 4px; margin-left: 12px; }
+.tabs button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--series-1); color: #fff; border-color: transparent; }
+.hidden { display: none !important; }
+.pbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.pbar select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); }
+.feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.post { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-width: 0; }
+.post .mbox { position: relative; background: #000; aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; }
+.post .mbox img, .post .mbox video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.post .mnav { position: absolute; top: 50%; transform: translateY(-50%); border: 0; border-radius: 50%; width: 30px; height: 30px;
+  background: rgba(0,0,0,.55); color: #fff; cursor: pointer; font-size: 16px; }
+.post .mnav.prev { left: 6px; } .post .mnav.next { right: 6px; }
+.post .mcount { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px;
+  padding: 2px 7px; border-radius: 10px; }
+.post .mbox.empty { aspect-ratio: auto; min-height: 70px; background: var(--grid); }
+.post .mbox.empty .mnone { color: var(--text-secondary); }
+.post .mnone { color: #bbb; font-size: 12px; padding: 16px; text-align: center; }
+.post .body { padding: 10px 12px 12px; }
+.post .who { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.post .who b { font-weight: 600; }
+.post .meta { font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.post .ttl { font-weight: 600; margin: 4px 0; }
+.post .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 9.5em; overflow: hidden; }
+.post .txt.open { max-height: none; }
+.post .more { background: none; border: 0; color: var(--series-1); cursor: pointer; padding: 0; font: inherit; font-size: 12px; }
+.post .eng { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 8px;
+  font-variant-numeric: tabular-nums; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 11px; border: 1px solid var(--border); border-radius: 10px; padding: 1px 8px; color: var(--text-secondary); }
+.post .links { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; flex-wrap: wrap; }
+#loadmore { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; margin: 16px auto 0; display: block; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>socialwatch</h1>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-view="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-view="posts" aria-selected="false">Posts &amp; media</button>
+    </div>
+    <span class="muted" id="updated">loading…</span>
+    <span class="muted">auto-refresh every 60s</span>
+  </header>
+
+  <form class="filters" id="filters">
+    <label>From <input type="date" name="start"></label>
+    <label>To <input type="date" name="end"></label>
+    <label>Platform <select name="platform"><option value="">All</option></select></label>
+    <label>Category <select name="category"><option value="">All</option></select></label>
+    <label>Subcategory <select name="subcategory"><option value="">All</option></select></label>
+    <label>Keyword <input name="keyword" list="kwlist" placeholder="any"><datalist id="kwlist"></datalist></label>
+    <label>Hashtag <input name="hashtag" placeholder="#tag"></label>
+    <button class="primary" type="submit">Apply</button>
+    <button type="button" id="reset">Reset</button>
+    <div class="dl"><span class="muted" style="font-size:12px">Download filtered:</span>
+      <button type="button" data-fmt="csv">CSV</button><button type="button" data-fmt="xlsx">Excel</button>
+      <button type="button" data-fmt="jsonl">JSONL</button><button type="button" data-fmt="json">JSON</button><button type="button" data-fmt="platform_json" title="ZIP with one JSON file per platform, each in its own structure">JSON by platform</button></div>
+  </form>
+
+  <div id="view-posts" class="hidden">
+    <div class="pbar">
+      <label class="muted">Show <select id="pmedia">
+        <option value="">All posts</option><option value="with">With downloaded media</option>
+        <option value="images">With images</option><option value="videos">With videos</option></select></label>
+      <label class="muted">Sort <select id="psort">
+        <option value="collected">Newest collected</option><option value="published">Newest published</option>
+        <option value="views">Most views</option><option value="likes">Most likes</option></select></label>
+      <span class="muted" id="pcount"></span>
+    </div>
+    <div class="feed" id="feed"></div>
+    <button id="loadmore" type="button" class="hidden">Load more</button>
+  </div>
+
+  <div id="view-overview">
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid">
+    <div class="card wide"><h2>Posts per day</h2><div class="sub">By publication date (collection date when the site gives none), last 60 days</div><div id="daily"></div></div>
+    <div class="card"><h2>Posts by platform</h2><div class="sub">Filtered posts</div><div id="platform"></div></div>
+    <div class="card"><h2>Posts by category</h2><div class="sub">A post can belong to several categories</div><div id="category"></div></div>
+    <div class="card"><h2>Posts by search keyword / hashtag / channel</h2><div class="sub">Top 25 queries that found the posts</div><div id="keyword"></div></div>
+    <div class="card"><h2>Posts by month</h2><div class="sub">Last 24 months with data</div><div id="month"></div></div>
+    <div class="card"><h2>Top hashtags</h2><div class="sub">In filtered posts</div><div id="hashtags"></div></div>
+    <div class="card"><h2>Collected per day</h2><div class="sub">By date first collected, last 30 days</div><div id="collected"></div></div>
+    <div class="card wide"><h2>Workers &amp; platform access</h2><div class="sub">Live heartbeats; access monitors record blocked platforms (not collected)</div><div id="health"></div></div>
+    <div class="card wide"><h2>Failed / paused jobs</h2><div class="sub">Blocked jobs are re-checked every few hours, never hammered</div><div id="failed"></div></div>
+    <div class="card wide"><h2>Newest collected posts</h2><div class="sub">Most recently collected first</div><div id="recent"></div></div>
+  </div>
+  </div>
+  <div id="tip"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "–" : Number(n).toLocaleString();
+const bytes = b => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + " " + u[i]; };
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+function params() { const fd = new FormData($("#filters")); const p = new URLSearchParams();
+  for (const [k, v] of fd) if (v) p.set(k, v); return p; }
+
+function bars(el, rows, unit = "posts") {
+  if (!rows.length) { el.innerHTML = '<div class="muted">No data for these filters</div>'; return; }
+  const max = Math.max(...rows.map(r => r.n));
+  el.innerHTML = '<div class="bars">' + rows.map(r =>
+    `<div class="lbl" title="${esc(r.k)}">${esc(r.k)}</div><div class="track"><div class="bar" style="width:${(r.n / max * 100).toFixed(2)}%" data-k="${esc(r.k)}" data-n="${r.n}"></div></div><div class="num">${fmt(r.n)}</div>`).join("") + "</div>";
+  el.querySelectorAll(".bar").forEach(b => { b.onmousemove = e => showTip(e, `<b>${b.dataset.k}</b><br>${fmt(b.dataset.n)} ${unit}`); b.onmouseleave = hideTip; });
+}
+
+function columns(el, rows) {
+  if (!rows.length) { el.innerHTML = '<div class="muted">No data for these filters</div>'; return; }
+  const W = el.clientWidth || 800, H = 180, L = 40, B = 22, T = 8;
+  const max = Math.max(...rows.map(r => r.n)), n = rows.length;
+  const step = (W - L) / n, bw = Math.max(2, step - 2);
+  const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); return Math.ceil(v / p) * p; };
+  const top = nice(max), y = v => T + (H - T - B) * (1 - v / top);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Posts per day">`;
+  for (const t of [0, top / 2, top]) s += `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(${t ? "--grid" : "--axis"})"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  rows.forEach((r, i) => { const x = L + i * step + 1, h = Math.max(1, y(0) - y(r.n)), r4 = Math.min(4, bw / 2, h);
+    s += `<path class="col" data-i="${i}" d="M${x},${y(0)} V${y(0) - h + r4} Q${x},${y(0) - h} ${x + r4},${y(0) - h} H${x + bw - r4} Q${x + bw},${y(0) - h} ${x + bw},${y(0) - h + r4} V${y(0)} Z"/>`;
+    s += `<rect data-i="${i}" class="hit" x="${L + i * step}" y="${T}" width="${step}" height="${H - T - B}" fill="transparent"/>`;
+    if (i === 0 || i === n - 1 || i % Math.ceil(n / 8) === 0) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(String(r.k).slice(5))}</text>`; });
+  el.innerHTML = s + "</svg>";
+  el.querySelectorAll(".hit").forEach(h => { const i = +h.dataset.i, col = el.querySelector(`.col[data-i="${i}"]`);
+    h.onmousemove = e => { col.classList.add("hot"); showTip(e, `<b>${esc(rows[i].k)}</b><br>${fmt(rows[i].n)} posts`); };
+    h.onmouseleave = () => { col.classList.remove("hot"); hideTip(); }; });
+}
+
+const STATUS = { ok: ["--good", "✓", "OK"], starting: ["--warning", "…", "Starting"], degraded: ["--serious", "!", "Degraded"],
+  blocked: ["--critical", "✕", "Blocked"], down: ["--critical", "✕", "Unreachable"], accessible_no_collector: ["--warning", "?", "Visible, no collector"] };
+function status(s) { const [c, i, l] = STATUS[s] || ["--serious", "?", s]; return `<span class="status"><span class="dot" style="background:var(${c})"></span>${i} ${esc(l)}</span>`; }
+function ago(t) { if (!t) return "–"; const s = (Date.now() - new Date(t)) / 1000; return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 172800 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; }
+function table(el, cols, rows, empty) {
+  if (!rows.length) { el.innerHTML = `<div class="muted">${empty}</div>`; return; }
+  el.innerHTML = "<table><thead><tr>" + cols.map(c => `<th>${c[0]}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(r => "<tr>" + cols.map(c => `<td class="${c[2] || ""}">${c[1](r)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+}
+
+function fillOptions(sel, values) { const cur = sel.value; sel.innerHTML = '<option value="">All</option>' + values.map(v => `<option>${esc(v)}</option>`).join(""); sel.value = cur; }
+
+async function load() {
+  const p = params();
+  let d;
+  try { const r = await fetch("/api/stats?" + p); if (!r.ok) throw new Error(await r.text()); d = await r.json(); }
+  catch (e) { $("#updated").innerHTML = `<span class="err">Error: ${esc(e.message)}</span>`; return; }
+  const f = $("#filters");
+  fillOptions(f.platform, d.filter_options.platforms); fillOptions(f.category, d.filter_options.categories);
+  fillOptions(f.subcategory, d.filter_options.subcategories);
+  $("#kwlist").innerHTML = d.filter_options.keywords.map(k => `<option value="${esc(k)}">`).join("");
+  const t = d.totals, a = d.analysis;
+  const active = d.health.filter(h => h.worker_pid && h.heartbeat_at && Date.now() - new Date(h.heartbeat_at) < 180000).length;
+  const media = Object.fromEntries(d.media.map(m => [m.k, m]));
+  const jobsByStatus = d.jobs.reduce((o, j) => (o[j.status] = (o[j.status] || 0) + j.n, o), {});
+  const tiles = [
+    ["Total posts", fmt(t.posts), `${fmt(t.exact_dates)} with exact publish time`],
+    ["New (24h)", fmt(t.new_24h), "first collected in last 24 hours"],
+    ["Authors", fmt(t.authors), "distinct accounts"],
+    ["Active workers", fmt(active), "heartbeat < 3 min"],
+    ["Failed / paused jobs", fmt(d.failed_jobs.length), Object.entries(jobsByStatus).map(([k, v]) => `${k} ${v}`).join(" · ")],
+    ["Analysis", a.posts ? Math.round(a.analyzed / a.posts * 100) + "%" : "–", `${fmt(a.analyzed)} of ${fmt(a.posts)} posts (baseline)`],
+    ["Media downloaded", fmt(media.downloaded?.n || 0), `${fmt(media.pending?.n || 0)} pending · ${fmt(media.url_only?.n || 0)} URL-only`],
+    ["Database size", bytes(d.db_bytes), "PostgreSQL"],
+    ["Media storage", bytes(d.media_bytes_on_disk), "files on disk"],
+  ];
+  $("#tiles").innerHTML = tiles.map(([l, v, s]) => `<div class="tile"><div class="muted">${l}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
+  columns($("#daily"), d.by_day);
+  bars($("#platform"), d.by_platform); bars($("#category"), d.by_category); bars($("#keyword"), d.by_keyword);
+  bars($("#month"), d.by_month); bars($("#hashtags"), d.top_hashtags.map(r => ({ k: "#" + r.k, n: r.n })));
+  bars($("#collected"), d.collected_by_day);
+  table($("#health"), [["Platform", r => esc(r.platform)], ["Status", r => status(r.status)], ["Heartbeat", r => ago(r.heartbeat_at)],
+    ["Last success", r => ago(r.last_success_at)], ["Failures", r => fmt(r.consecutive_failures), "n"],
+    ["Note / last error", r => esc((r.access_note || r.last_error || "").slice(0, 160))]], d.health, "No workers have reported yet");
+  table($("#failed"), [["Platform", r => esc(r.platform)], ["Query", r => esc(r.query_type + ": " + r.query)], ["Status", r => status(r.status === "backoff" || r.status === "error" || r.status === "layout_changed" ? "degraded" : r.status)],
+    ["Failures", r => fmt(r.consecutive_failures), "n"], ["Next check", r => new Date(r.next_run_at).toLocaleString()],
+    ["Error", r => esc((r.last_error || "").slice(0, 160))]], d.failed_jobs, "No failed jobs");
+  table($("#recent"), [["Platform", r => esc(r.platform)], ["Post", r => `<a href="${esc(r.post_url)}" target="_blank" rel="noopener">${esc((r.text || "(no text)").slice(0, 120))}</a>`],
+    ["Published", r => r.published_at ? new Date(r.published_at).toLocaleString() : "–"], ["Collected", r => ago(r.first_collected_at)],
+    ["Views", r => fmt(r.views), "n"], ["Likes", r => fmt(r.likes), "n"]], d.recent, "No posts yet");
+  $("#updated").textContent = "updated " + new Date(d.generated_at).toLocaleTimeString();
+}
+
+// ---------------------------------------------------------------- posts & media view
+let view = "overview", ppage = 0;
+const dur = s => s ? (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + String(Math.floor(s % 3600 / 60)).padStart(s >= 3600 ? 2 : 1, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "";
+function mediaEl(m, poster) {
+  if (m.status !== "downloaded") return `<div class="mnone">${esc(m.kind)} ${m.status === "pending" || m.status === "failed_retry" ? "queued for download" : "not downloaded (" + esc(m.status.replace("_", " ")) + ")"}<br>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">open on platform</a>` : ""}</div>`;
+  if ((m.mime || "").startsWith("video/"))
+    return `<video controls preload="none" playsinline src="/media/${m.id}"${poster ? ` poster="/media/${poster}"` : ""}></video>`;
+  return `<img loading="lazy" src="/media/${m.id}" alt="${esc(m.kind)}">`;
+}
+function postCard(p) {
+  // show real images/videos first; a thumbnail is used as the video's poster, or shown when nothing else exists
+  const all = p.media, thumbs = all.filter(m => m.kind === "thumbnail" && m.status === "downloaded");
+  const main = all.filter(m => m.kind !== "thumbnail" && (m.status === "downloaded" || !thumbs.length));
+  // nothing downloaded yet: show the first item's status (e.g. "pending") instead of "no media"
+  const items = main.length ? main : thumbs.length ? thumbs : all.slice(0, 1);
+  const poster = thumbs[0]?.id;
+  const card = document.createElement("div"); card.className = "post"; let i = 0;
+  const box = () => items.length ? mediaEl(items[i], poster) + (items.length > 1 ?
+      `<button class="mnav prev" aria-label="Previous">‹</button><button class="mnav next" aria-label="Next">›</button><span class="mcount">${i + 1} / ${items.length}</span>` : "")
+    : `<div class="mnone">no media</div>`;
+  const when = p.published_at ? new Date(p.published_at).toLocaleString() + (p.published_at_precision === "exact" ? "" : " (approx.)") : "date not shown by site";
+  const eng = [["views", p.views], ["likes", p.likes], ["comments", p.comments], ["shares", p.shares], ["reposts", p.reposts]]
+    .filter(([, v]) => v != null).map(([k, v]) => `<span>${fmt(v)} ${k}</span>`).join("");
+  const text = p.text || "";
+  card.innerHTML = `<div class="mbox${items.length && items[0].status === "downloaded" ? "" : " empty"}">${box()}</div><div class="body">
+    <div class="who"><b>${esc(p.display_name || p.username || "unknown author")}</b>${p.username ? `<span class="muted">@${esc(p.username.replace(/^@/, ""))}</span>` : ""}${p.verified ? '<span class="muted">✓ verified</span>' : ""}</div>
+    <div class="meta">${esc(p.platform)} · ${esc(when)}${p.language ? " · " + esc(p.language) : ""}</div>
+    ${p.title ? `<div class="ttl">${esc(p.title)}</div>` : ""}
+    ${text ? `<div class="txt">${esc(text)}</div>${text.length > 280 ? '<button class="more" type="button">Show more</button>' : ""}` : ""}
+    ${eng ? `<div class="eng">${eng}</div>` : ""}
+    <div class="chips">${p.topics.map(t => `<span class="chip">${esc(t.c.replaceAll("_", " "))} / ${esc(t.s.replaceAll("_", " "))}</span>`).join("")}</div>
+    <div class="links"><a href="${esc(p.post_url)}" target="_blank" rel="noopener">Open original</a>
+      <span class="muted">${all.filter(m => m.status === "downloaded").length} of ${all.length} media files downloaded</span></div></div>`;
+  const mb = card.querySelector(".mbox");
+  mb.onclick = e => { const b = e.target.closest(".mnav"); if (!b) return;
+    i = (i + (b.classList.contains("next") ? 1 : -1) + items.length) % items.length; mb.innerHTML = box(); };
+  const more = card.querySelector(".more");
+  if (more) more.onclick = () => { const t = card.querySelector(".txt"); t.classList.toggle("open"); more.textContent = t.classList.contains("open") ? "Show less" : "Show more"; };
+  return card;
+}
+let preq = 0;
+async function loadPosts(reset) {
+  const my = ++preq;   // only the newest request may draw (filters can change while one is in flight)
+  if (reset) ppage = 0;
+  const p = params(); p.set("page", ppage); p.set("media", $("#pmedia").value); p.set("sort", $("#psort").value);
+  let d;
+  try { const r = await fetch("/api/posts?" + p); if (!r.ok) throw new Error(await r.text()); d = await r.json(); }
+  catch (e) { if (my === preq) $("#pcount").innerHTML = `<span class="err">Error: ${esc(e.message)}</span>`; return; }
+  if (my !== preq) return;
+  if (reset) $("#feed").innerHTML = "";
+  d.posts.forEach(x => $("#feed").appendChild(postCard(x)));
+  const shown = Math.min(d.total, (d.page + 1) * d.page_size);
+  $("#pcount").textContent = `${fmt(shown)} of ${fmt(d.total)} posts`;
+  $("#loadmore").classList.toggle("hidden", shown >= d.total);
+  if (!d.total) $("#feed").innerHTML = '<div class="muted">No posts for these filters</div>';
+}
+$("#loadmore").onclick = () => { ppage++; loadPosts(false); };
+$("#pmedia").onchange = $("#psort").onchange = () => loadPosts(true);
+function setView(v) { view = v;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
+  $("#view-posts").classList.toggle("hidden", v !== "posts"); $("#view-overview").classList.toggle("hidden", v !== "overview");
+  if (v === "posts" && !$("#feed").children.length) loadPosts(true); }
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("#filters").onsubmit = e => { e.preventDefault(); history.replaceState(null, "", "?" + params()); load(); if (view === "posts") loadPosts(true); else $("#feed").innerHTML = ""; };
+$("#reset").onclick = () => { $("#filters").reset(); history.replaceState(null, "", location.pathname); load(); if (view === "posts") loadPosts(true); else $("#feed").innerHTML = ""; };
+document.querySelectorAll("[data-fmt]").forEach(b => b.onclick = () => { const p = params(); p.set("format", b.dataset.fmt); location.href = "/export?" + p; });
+for (const [k, v] of new URLSearchParams(location.search)) { const el = $("#filters").elements[k]; if (el) { if (el.tagName === "SELECT") el.innerHTML += `<option>${esc(v)}</option>`; el.value = v; } }
+addEventListener("resize", () => clearTimeout(window._rt) || (window._rt = setTimeout(load, 300)));
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>

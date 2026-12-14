@@ -1,0 +1,5 @@
+# FastAPI backend only. Everything else (psycopg, openpyxl, playwright, ...) is already
+# installed in the project's own .venv because socialwatch itself depends on it -- this
+# backend imports socialwatch directly, in the same environment, rather than vendoring it.
+fastapi>=0.115
+uvicorn[standard]>=0.32
