@@ -14,7 +14,7 @@ import time
 
 from filelock import FileLock, Timeout
 
-from . import csv_topics
+from . import csv_topics, pilens_push
 from .db import DB
 from .exports import Exporter
 
@@ -78,6 +78,7 @@ def export_loop(cfg, stop):
             if cfg.get("csv_import", "enabled", default=False):
                 csv_topics.scan_and_queue(cfg, db)
                 csv_topics.release_due_batch(cfg, db)
+            pilens_push.push_due(cfg, db)   # Pi-Lens Mechanism 5; never raises
         except Exception as e:
             log.exception("export scheduler error: %s", e)
             db = None

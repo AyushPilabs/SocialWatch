@@ -81,6 +81,8 @@ def main(argv=None):
     lg.add_argument("--manual", action="store_true")
     ic = sp.add_parser("import-cookies"); ic.add_argument("platform"); ic.add_argument("file")
     ci = sp.add_parser("csv-import"); ci.add_argument("--force-release", action="store_true")
+    pp = sp.add_parser("pilens-push", help="send new posts to Pi-Lens now (see socialwatch/pilens_push.py)")
+    pp.add_argument("--dry-run", action="store_true", help="print what would be sent; send nothing")
     args = ap.parse_args(argv)
 
     cfg = config.load(args.config)
@@ -177,6 +179,13 @@ def main(argv=None):
         active = db.one("SELECT count(*) n FROM topics WHERE jobs_released_at IS NOT NULL")["n"]
         print(f"scanned {n} CSV rows; released {released} topics this run; "
               f"{queued} topics still queued, {active} active (includes non-CSV topics)")
+    elif args.cmd == "pilens-push":
+        from .pilens_push import Pusher, PushError
+        try:
+            print(Pusher(cfg, db).run(dry_run=args.dry_run))
+        except PushError as e:
+            print(f"not sent: {e}")
+            return 1
     return 0
 
 

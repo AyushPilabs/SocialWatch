@@ -61,6 +61,18 @@ instagram = { enabled = true, channel = "chrome", interval_s = 21600, min_delay_
 facebook  = { enabled = false, channel = "chrome", interval_s = 7200, min_delay_s = 20, max_new_reels_per_run = 6 }
 access_monitor = { enabled = false, interval_s = 21600 }
 
+# Pi-Lens Mechanism 5 (socialwatch/pilens_push.py): every 10 minutes, new posts are sent to Pi-Lens's
+# POST /api/v1/ingest. The address and key go in the git-ignored .env beside this file:
+#   PILENS_URL=https://pi-lens.pi-labs.ai
+#   PILENS_API_KEY=pl_...   (made by an admin account in Pi-Lens -> Settings -> API access)
+# youtube/snapchat/mastodon posts are never sent (Pi-Lens does not take them yet).
+# send_history=false: start from the newest post on the first run (no backfill of old posts).
+[pilens_push]
+enabled = true
+batch_size = 25
+max_batches_per_run = 40
+send_history = false
+
 # Bulk CSV keyword import (see socialwatch/csv_topics.py): each row of these files becomes its
 # own queued topic, scoped to platforms_allowed=["instagram"] so it can never create jobs on any
 # other platform. Queued topics are classification-only until released; batch_per_day caps how
